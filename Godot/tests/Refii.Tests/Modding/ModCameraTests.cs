@@ -441,6 +441,27 @@ public class ModCameraTests
         AssertThat(ModApi.CameraShapeMeaning.Contains("does not answer", StringComparison.Ordinal)).IsFalse();
     }
 
+    [TestCase]
+    public void Fable3sMouseCameraKeepsItsHeadingPastObstacles()
+    {
+        string? root = RepoRoot();
+
+        if (root == null)
+        {
+            return;
+        }
+
+        string f3 = Read(root, "Godot", "src", "Titles", "Fable3", "Fable3CoreLua.cs");
+        int from = f3.IndexOf("local shipped = SACCamera.DealWithCollision", StringComparison.Ordinal);
+        int to = f3.IndexOf("SACCamera.DealWithCollision = Refii._sac_deal_with_collision", StringComparison.Ordinal);
+        AssertThat(from > 0 && to > from).IsTrue();
+        string dealWithCollision = f3[from..to];
+        int others = dealWithCollision.IndexOf("if self ~= RefiiMouseLookCamera then return shipped(self, ...) end", StringComparison.Ordinal);
+        int called = dealWithCollision.IndexOf("return KeepHeading(self, self.PreBoundCamPos, shipped(self, ...))", StringComparison.Ordinal);
+        AssertThat(others > 0 && called > others).IsTrue();
+        AssertThat(dealWithCollision.Contains("camera.PreBoundCamPos = kept", StringComparison.Ordinal)).IsTrue();
+    }
+
     /// <summary>
     /// A camera_override hold never leaves its mode in the pair the hero's Player component saves
     /// (OverrideCameraModeNormal / OverrideCameraModeLookAt): each of the hold's own SetCameraOverride

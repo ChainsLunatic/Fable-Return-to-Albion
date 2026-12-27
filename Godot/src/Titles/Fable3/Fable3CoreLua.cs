@@ -528,6 +528,20 @@ function Refii._wrap_camera()
 		SACCamera.CalculateXY = Refii._sac_calculate_xy
 	end
 
+	if type(SACCamera) == "table" and type(SACCamera.DealWithCollision) == "function" and
+			SACCamera.DealWithCollision ~= Refii._sac_deal_with_collision then
+		local shipped = SACCamera.DealWithCollision
+		local function KeepHeading(camera, kept, ...)
+			camera.PreBoundCamPos = kept
+			return ...
+		end
+		Refii._sac_deal_with_collision = function(self, ...)
+			if self ~= RefiiMouseLookCamera then return shipped(self, ...) end
+			return KeepHeading(self, self.PreBoundCamPos, shipped(self, ...))
+		end
+		SACCamera.DealWithCollision = Refii._sac_deal_with_collision
+	end
+
 	-- The mouse's aim turns with the view: Godot's host aim forward (RefiiHostAimX/Y/Z) becomes the aim
 	-- camera's direction, bounded by AngleLimit, its position carried about the collision head; the pivot
 	-- and RefiiHostAimApplied are stated back to mouse_look.cpp.
