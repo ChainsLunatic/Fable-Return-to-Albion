@@ -698,7 +698,7 @@ constexpr const char* kActionInventoryPrefix = "Inventory:";
 constexpr const char* kActionShopPrefix = "Shop:";
 constexpr const char* kActionGiftPrefix = "Gift:";
 
-/// `Items:<p>:…` / `Clothing:<p>:…` — the item books' rows, see DispatchItemLever.
+/// `Items:<p>:…` / `Clothing:<p>:…` — the item books' rows, see DispatchItemLever (gui_screen_stub_book_levers.cpp).
 constexpr const char* kActionItemsPrefix = "Items:";
 constexpr const char* kActionClothingPrefix = "Clothing:";
 
@@ -1989,59 +1989,6 @@ bool DispatchInventoryAction(PPCContext& ctx, uint8_t* base, const std::string& 
   REXLOG_INFO("Refii guest-tick pump: Inventory:{} ran on item 0x{:08X} (record 0x{:08X}) — no "
               "GUI event, no screen", op, item, static_cast<uint32_t>(hash));
   return true;
-}
-
-/// THE ITEM BOOKS' ROWS, as levers that carry the acting player, the row's ticket and its record:
-/// `Items:<p>:use|equip:<ticket>:<record>` on the items screen (15), `Clothing:<p>:wear|outfit:<ticket>:
-/// <record>` and `Clothing:<p>:remove:<event type 91..97>` on the clothing screen (16). The items screen's
-/// row is its own handler's type 3 arm on that ticket (CommitItemThroughScreen); the clothing screen's
-/// are gui_screen_stub_clothing.cpp's, decided on the player's worn list. An online joiner's hero is not
-/// the one the guest's screen code picks (the `game+140` chooser), and player two's items commit to no
-/// pending record of their own: both take the direct inventory call (DispatchInventoryAction).
-/// The items book's rows restated after a use or an equip from them: its list's own populate, h+24 vf+4
-/// (`sub_829B0A50`: `li r4,1 ; b sub_829B0A58`, the mode at h+372 read inside, 0x829B0B7C) — the call the
-/// guest's row answer makes after a weapon (0x826D1C08 / disc 0x8257D654), here after every use so a count
-/// the use changed and a stack it emptied are stated again (the remaster's live list; the guest's own
-/// populate states every row). Under the listed hero (ListedHeroScope). Nothing while screen 15 is not up.
-/// The clothing book's rows restated after a direct wear, outfit or remove (the joiner's, and any lever
-/// DispatchClothing did not take): its list's own populate, h+24 vf+4 (vt 0x820EE0D4 / disc 0x820E1D88,
-/// stored by the ctor `stw r8,0x18(r31)` 0x826D294C / 0x8257E384: `sub_829B1E78` / `sub_828CAF98`, the
-/// call OnEnter makes, 0x826D2D58..0x826D2D6C), whose rows state their worn mark through `sub_826D0890`
-/// and the None rows theirs through `sub_829B3340`. The guest's own wear marks only the HIGHLIGHTED row
-/// (`sub_826D48F0`: `lhGuiMenu_GetHighlightedItemData` then `sub_826C1A50(.., 1)`), not the row a
-/// lever names. Nothing while screen 16 is not up.
-void RestateBookList(PPCContext& ctx, uint8_t* base, uint32_t screen_id) {
-  const uint32_t screen = InGameScreenHandler(ctx, base, screen_id);
-  if (screen == 0u || refii_bridge_stated_screen_now() != screen_id) {
-    return;
-  }
-  ListedHeroScope listed(base, screen_id);
-  const PPCContext saved = ctx;
-  const uint32_t list = screen + 24u;
-  const uint32_t vtable = LoadGuestU32(base, list);
-  const uint32_t populate = LooksLikeGuestPointer(vtable) ? LoadGuestU32(base, vtable + 4u) : 0u;
-  PPCFunc* fn = populate != 0u ? FindGuestFunction(populate) : nullptr;
-  if (fn != nullptr) {
-    ctx.r1.u32 = (saved.r1.u32 - 0x200u) & ~0xFu;
-    ctx.r3.u32 = list;
-    SafeInvokeGuestCall(fn, ctx, base);
-  }
-  ctx = saved;
-}
-
-bool DispatchItemLever(PPCContext& ctx, uint8_t* base, bool clothing, uint32_t player, const std::string& verb,
-                       uint32_t ticket, uint32_t value) {
-  const std::string direct = (clothing && verb == "remove" ? std::string("unequip") : verb) + ":" + std::to_string(value);
-  if (clothing && !IsCoopJoiner(base) && refii::vfs::DispatchClothing(ctx, base, player, verb, ticket, value)) {
-    return true;
-  }
-  const bool ran = DispatchInventoryAction(ctx, base, direct, 0, ticket);
-  // Only the worn-state verbs: `dye2` is a dye-mode lever (h+220 == 5), whose rows are the populate
-  // plus the dye targets `sub_829B2168(h+24)` (OnEnter 0x826D2DA4); the populate alone would drop them.
-  if (clothing && verb != "dye2") {
-    RestateBookList(ctx, base, 16u);
-  }
-  return ran;
 }
 
 extern "C" int32_t RefiiFurnitureUpgrade(PPCContext* ctx, uint8_t* base, int32_t level, int32_t player);
@@ -7087,9 +7034,6 @@ void DrainOnGuestThread(PPCContext& ctx, uint8_t* base, DrainPass pass) {
       }
       ran = DispatchItemLever(ctx, base, clothing, player, verb, static_cast<uint32_t>(ticket),
                               static_cast<uint32_t>(value));
-      if (!clothing) {
-        RestateBookList(ctx, base, 15u);
-      }
       refii_bridge_ui_data_changed();
     } else if (name.rfind(kActionInventoryForPrefix, 0) == 0) {
       const std::string rest = name.substr(std::strlen(kActionInventoryForPrefix));

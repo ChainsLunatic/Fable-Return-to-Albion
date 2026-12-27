@@ -59,3 +59,23 @@ if(NOT CMAKE_CROSSCOMPILING)
         COMMAND refii_entity_walk_test
         COMMENT "Fable 2 entity walk: synthetic big-endian guest walk & P4 consumption")
 endif()
+
+# One hook source compiled as the payload compiles it, run against a test that stands in for the guest calls it makes.
+function(refii_add_hook_test name hook_source comment)
+    add_executable(refii_${name}
+        ${CMAKE_CURRENT_LIST_DIR}/tests/${name}.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/../vfs/src/hooks/${hook_source})
+    target_include_directories(refii_${name} PRIVATE $<TARGET_PROPERTY:refii_hooks,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(refii_${name} PRIVATE $<TARGET_PROPERTY:refii_hooks,COMPILE_DEFINITIONS>)
+    target_compile_options(refii_${name} PRIVATE $<TARGET_PROPERTY:refii_hooks,COMPILE_OPTIONS>)
+    target_link_libraries(refii_${name} PRIVATE rex::runtime)
+    set_target_properties(refii_${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    add_custom_command(TARGET refii_${name} POST_BUILD
+        COMMAND refii_${name}
+        COMMENT "Fable 2 ${comment}")
+endfunction()
+
+if(NOT CMAKE_CROSSCOMPILING AND TARGET refii_hooks)
+    refii_add_hook_test(book_levers_test gui_screen_stub_book_levers.cpp
+        "item books: a change of clothes restates the list")
+endif()
