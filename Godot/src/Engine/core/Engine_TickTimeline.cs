@@ -180,7 +180,7 @@ public sealed partial class Engine_TickTimeline
 		{
 			if (tick > _stamp)
 			{
-				_stamp = tick;
+				ShiftRing(tick);
 			}
 
 			if (_arrivals is not null && _stillWhenUnchanged)
@@ -200,11 +200,7 @@ public sealed partial class Engine_TickTimeline
 		Quaternion rot = sample.Basis.GetRotationQuaternion();
 		_arrivals.Observe(sample.Origin, rot, scalar, still: false);
 
-		_older = (tick - _stamp) <= 1.5 ? _previous : Newest;
-		_hasOlder = true;
-		_previous = Newest;
-		_previousStamp = _stamp;
-		_stamp = tick;
+		ShiftRing(tick);
 		Newest = sample;
 		NewestScalar = scalar;
 		_newestRotation = rot;
@@ -293,6 +289,15 @@ public sealed partial class Engine_TickTimeline
 		_rotation = blended.Basis.GetRotationQuaternion().Normalized();
 		_drawnScalar = NewestScalar;
 		return DrawnTransform;
+	}
+
+	private void ShiftRing(double tick)
+	{
+		_older = (tick - _stamp) <= 1.5 ? _previous : Newest;
+		_hasOlder = true;
+		_previous = Newest;
+		_previousStamp = _stamp;
+		_stamp = tick;
 	}
 
 	private void ReleaseArrivals()

@@ -194,4 +194,29 @@ public class EngineTickTimelineTests
         Transform3D entityCoast = entityTimeline.Advance(1_233_333UL, 13.4);
         AssertThat(entityCoast.Origin.X).IsGreater(entityAt12.Origin.X);
     }
+
+    [TestCase]
+    public void ATickLockedBodyThatStoppedDoesNotReplayItsLastStep()
+    {
+        Transform3D end = new Transform3D(Basis.Identity, new Vector3(1f, 0f, 0f));
+        Engine_TickTimeline timeline = new Engine_TickTimeline();
+        timeline.Reset(100.0, Transform3D.Identity);
+        timeline.Observe(101.0, end);
+
+        float furthest = timeline.AdvanceTickLocked(100.9).Origin.X;
+
+        for (int tick = 102; tick <= 105; ++tick)
+        {
+            timeline.Observe(tick, end);
+
+            foreach (double phase in new[] { 0.0, 0.25, 0.5, 0.75 })
+            {
+                float drawn = timeline.AdvanceTickLocked(tick - 1.0 + phase).Origin.X;
+                AssertThat(drawn).IsGreaterEqual(furthest);
+                furthest = drawn;
+            }
+        }
+
+        AssertThat(furthest).IsEqualApprox(1f, 1e-4f);
+    }
 }
