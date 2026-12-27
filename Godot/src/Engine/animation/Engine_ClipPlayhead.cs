@@ -188,7 +188,13 @@ public sealed class Engine_ClipPlayhead
 			return Time;
 		}
 
-		Time += Rate / TicksPerSecond * Refii.Core.Engine_DrawAdvance.Ticks(seconds, Refii.Entities.Engine_DrawnFrame.NowUsec, drawTick);
+		double ticks = Refii.Core.Engine_DrawAdvance.Ticks(seconds, Refii.Entities.Engine_DrawnFrame.NowUsec, drawTick);
+
+		if (!ReferenceHeld(drawTick))
+		{
+			Time += Rate / TicksPerSecond * ticks;
+		}
+
 		double error = Gap(Reference(drawTick) - Time);
 		Error = error;
 		if (System.Math.Abs(error) > RestartSeconds)
@@ -317,6 +323,8 @@ public sealed class Engine_ClipPlayhead
 		double alpha = System.Math.Clamp(drawTick - (_stamp - 1.0), -1.0, MaxLeadTicks);
 		return _previous + ((_current - _previous) * alpha);
 	}
+
+	private bool ReferenceHeld(double drawTick) => drawTick - (_stamp - 1.0) >= MaxLeadTicks;
 
 	/// <summary>A difference of clip times, the short way round a loop.</summary>
 	private double Gap(double gap)

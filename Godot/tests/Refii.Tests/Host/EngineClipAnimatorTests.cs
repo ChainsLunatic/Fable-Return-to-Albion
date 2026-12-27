@@ -277,6 +277,39 @@ public class EngineClipAnimatorTests
     }
 
     [TestCase]
+    public void TestPairTheGuestStoppedStatingHoldsInsteadOfSnappingBack()
+    {
+        const double frameSeconds = 1.0 / 60.0;
+        const double framesPerTick = 4.0;
+        const int frames = 240;
+        var playhead = new Engine_ClipPlayhead();
+        double largestBackstep = 0.0;
+        double settledLow = double.MaxValue;
+        double settledHigh = double.MinValue;
+
+        for (int frame = 0; frame < frames; ++frame)
+        {
+            double drawTick = 18.0 + (frame / framesPerTick);
+            playhead.Observe(previous: 0.4, current: 0.4 + (1.0 / 15.0), tick: 18u, length: 1.333,
+                loop: true, cut: false, drawTick: drawTick);
+            double before = playhead.Time;
+            double after = playhead.Advance(frameSeconds, drawTick);
+            largestBackstep = Math.Max(largestBackstep, before - after);
+
+            if (frame >= frames / 2)
+            {
+                settledLow = Math.Min(settledLow, after);
+                settledHigh = Math.Max(settledHigh, after);
+            }
+        }
+
+        AssertThat(largestBackstep < 0.01)
+            .OverrideFailureMessage($"snapped back {largestBackstep:0.000}s on a pair that never changed").IsTrue();
+        AssertThat(settledHigh - settledLow < 0.01)
+            .OverrideFailureMessage($"still moving {settledHigh - settledLow:0.000}s on a pair that never changed").IsTrue();
+    }
+
+    [TestCase]
     public void TestStaticVisemeCutsDoNotInferNonZeroPlaybackRate()
     {
         // Phonemes (trk=7) sets discrete 1/30s static viseme frames with previous == current (cut = true).
