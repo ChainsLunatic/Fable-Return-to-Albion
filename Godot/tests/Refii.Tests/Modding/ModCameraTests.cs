@@ -442,6 +442,25 @@ public class ModCameraTests
     }
 
     [TestCase]
+    public void Fable3sMouseCameraKeepsItsPitch()
+    {
+        string? root = RepoRoot();
+
+        if (root == null)
+        {
+            return;
+        }
+
+        string f3 = Read(root, "Godot", "src", "Titles", "Fable3", "Fable3CoreLua.cs");
+        int from = f3.IndexOf("SACCamera.GetHeight = function(", StringComparison.Ordinal);
+        AssertThat(from > 0).IsTrue();
+        string getHeight = f3[from..];
+        int mouse = getHeight.IndexOf("pitch = self == RefiiMouseLookCamera and A.MousePitch or nil", StringComparison.Ordinal);
+        int shipped = getHeight.IndexOf("return get_height(", StringComparison.Ordinal);
+        AssertThat(mouse > 0 && shipped > mouse).IsTrue();
+    }
+
+    [TestCase]
     public void Fable3sMouseCameraKeepsItsHeadingPastObstacles()
     {
         string? root = RepoRoot();

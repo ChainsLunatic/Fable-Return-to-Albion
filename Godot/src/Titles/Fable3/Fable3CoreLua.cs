@@ -654,6 +654,7 @@ do
 	A.Shaped = A.Shaped or setmetatable({}, { __mode = "k" })
 	A.Wrapped = A.Wrapped or setmetatable({}, { __mode = "k" })
 	A.Empty = {}
+	A.MousePitch = {}
 	A.LevelKeys = { "StringLength", "CageRadius", "MaxCageRadius", "SlotWidth", "SlotDepthNear", "SlotDepthFar", "TrackAmount", "HeightOffset", "FocalOffset" }
 	A.TuneFields = {
 		pitch_speed = "HeightAdjustSpeed", pitch_max = "HeightOffsetUpperBound", pitch_min = "HeightOffsetLowerBound",
@@ -845,6 +846,9 @@ do
 				local state = A.State(self.Player)
 				local pitch = state ~= nil and state.pitch or nil
 				if pitch == nil or (not pitch.shared and not A.OneHero(self.Player)) then
+					pitch = self == RefiiMouseLookCamera and A.MousePitch or nil
+				end
+				if pitch == nil then
 					return get_height(self, current_pos, centre, cage_radius, ...)
 				end
 				local held = self.ManualHeightOffset
