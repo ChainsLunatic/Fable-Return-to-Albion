@@ -4271,6 +4271,16 @@ public partial class GameUi : Node, IGameTitleUi
 	private System.Collections.Generic.List<string>? _hudWarmPaths;
 	private int _hudWarmCursor;
 
+	/// <summary>
+	/// Whether a UI texture is worth decoding under the load cover, ahead of its first use: the
+	/// HUD's and the menus' small art. The texture cache keeps what it loads, so the full-size
+	/// pictures (maps, loading screens) wait until one is shown.
+	/// </summary>
+	internal static bool WarmsForHud(string path) =>
+		path.StartsWith("art\\gui\\", System.StringComparison.OrdinalIgnoreCase) &&
+		!path.StartsWith("art\\gui\\frontend", System.StringComparison.OrdinalIgnoreCase) &&
+		!Engine_UiTextureCache.IsShownAlone(path);
+
 	private void WarmHudTexturesIncremental()
 	{
 		if (_presentation?.TextureNames is not { } names)
@@ -4283,8 +4293,7 @@ public partial class GameUi : Node, IGameTitleUi
 			_hudWarmPaths = new System.Collections.Generic.List<string>(160);
 			foreach (string path in names.Entries.Values)
 			{
-				if (path.StartsWith("art\\gui\\", System.StringComparison.OrdinalIgnoreCase) &&
-					!path.StartsWith("art\\gui\\frontend", System.StringComparison.OrdinalIgnoreCase))
+				if (WarmsForHud(path))
 				{
 					_hudWarmPaths.Add(path);
 				}

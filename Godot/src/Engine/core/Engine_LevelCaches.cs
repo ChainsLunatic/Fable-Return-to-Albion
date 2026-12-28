@@ -100,6 +100,7 @@ public static class Engine_LevelCaches
 		{
 			Refii.Hero.Engine_HeroTextureMorph.TrimRegionTextures(retainCap: 32);
 		}
+		Refii.Ui.Engine_UiPresentationHost.ReleaseRegionTextures();
 		Refii.Physics.Engine_ClothPieces.Invalidate();
 		Refii.Lighting.Engine_LevelBakedLighting.ReleaseRegionReferences();
 		Refii.Level.Engine_TreeCards.Forget();
