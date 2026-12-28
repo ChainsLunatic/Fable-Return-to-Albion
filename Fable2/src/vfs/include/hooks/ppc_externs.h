@@ -285,6 +285,7 @@ PPC_EXTERN_FUNC(__imp__rex_lhRenderCommandStream_Drain); // the command-stream d
 PPC_EXTERN_FUNC(__imp__rex_CECGraphicAppearance_SetHighlightColour); // CECGraphicAppearance: states the highlight RGBA
 PPC_EXTERN_FUNC(__imp__rex_CECGraphicAppearanceStaticMesh_SetMesh); // component 4: states the model (static_mesh_stated.cpp)
 PPC_EXTERN_FUNC(__imp__rex_CECGraphicAppearance_ReplicateAppearance); // CECGraphicAppearance: every appearance setter ends here
+PPC_EXTERN_FUNC(__imp__rex_CECGraphicAppearance_Invalidate); // CECGraphicAppearance: what it draws is about to change
 PPC_EXTERN_FUNC(__imp__rex_CECGraphicAppearance_Serialize); // CECGraphicAppearance: save/load of Alpha, TintColour, ...
 PPC_EXTERN_FUNC(__imp__rex_CECGraphicAppearance_Ctor); // CECGraphicAppearance: constructor
 PPC_EXTERN_FUNC(__imp__rex_CECGraphicAppearance_ScalarDtor); // CECGraphicAppearance: destructor

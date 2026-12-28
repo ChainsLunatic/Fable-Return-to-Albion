@@ -11692,6 +11692,7 @@
 0x82571FF0 = { name = "rex_CECGraphicAppearance_ScalarDtor" }
 0x825720A8 = { name = "rex_CECGraphicAppearance_ApplyDefinition" }
 0x82572238 = { name = "rex_CECGraphicAppearance_Serialize" }
+0x825728E8 = { name = "rex_CECGraphicAppearance_Invalidate" }
 0x82573318 = { name = "rex_CECGraphicAppearance_ReplicateAppearance" }
 0x825738F0 = { name = "rex_CECGraphicAppearance_SetHighlightColour" }
 0x828E7EE0 = { name = "rex_CECGraphicAppearanceStaticMesh_SetMesh" }
