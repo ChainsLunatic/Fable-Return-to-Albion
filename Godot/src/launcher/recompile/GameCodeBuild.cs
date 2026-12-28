@@ -4229,7 +4229,7 @@ public static class GameCodeBuild
 				return (-1, LogResult(-1, "could not start " + executable));
 			}
 
-			control.Attach(process);
+			control.Attach(process, belowNormal: !UseAllCores);
 			Task<string> output = process.StandardOutput.ReadToEndAsync();
 			Task<string> errors = process.StandardError.ReadToEndAsync();
 			try
