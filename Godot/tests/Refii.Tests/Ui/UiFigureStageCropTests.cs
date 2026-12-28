@@ -23,11 +23,11 @@ public class UiFigureStageCropTests
 	[TestCase]
 	public void AnItemTakesASmallPartOfTheScreen()
 	{
-		Rect2I part = Engine_UiFigureStage.CropFor(new Vector3(0f, 0f, -Plane), 1.5f, Canvas, Screen);
+		Rect2I part = Engine_UiFigureStage.CropFor(new Vector3(0f, 0f, -Plane), Vector3.One * 1.5f, Canvas, Screen);
 		AssertThat((long)part.Size.X * part.Size.Y * 6L).IsLess((long)Screen.X * Screen.Y);
 	}
 
-	/// <summary>Every corner of the sphere's box, near and far, lands inside the part on both axes.</summary>
+	/// <summary>Every corner of the model's box, near and far, lands inside the part on both axes.</summary>
 	[TestCase]
 	public void ThePartHoldsTheWholeModel()
 	{
@@ -37,15 +37,15 @@ public class UiFigureStageCropTests
 			new Vector3(0.5f, -2f, -44f), new Vector3(-6f, 3f, -Plane),
 		})
 		{
-			foreach (float radius in new[] { 0.2f, 1f, 1.7f })
+			foreach (Vector3 half in new[] { Vector3.One * 0.2f, Vector3.One * 1.7f, new Vector3(0.4f, 1.6f, 0.9f) })
 			{
-				Rect2I part = Engine_UiFigureStage.CropFor(centre, radius, Canvas, Screen);
+				Rect2I part = Engine_UiFigureStage.CropFor(centre, half, Canvas, Screen);
 				for (int corner = 0; corner < 8; ++corner)
 				{
-					Vector3 at = centre + new Vector3(
-						(corner & 1) == 0 ? radius : -radius,
-						(corner & 2) == 0 ? radius : -radius,
-						(corner & 4) == 0 ? radius : -radius);
+					Vector3 at = centre + half * new Vector3(
+						(corner & 1) == 0 ? 1f : -1f,
+						(corner & 2) == 0 ? 1f : -1f,
+						(corner & 4) == 0 ? 1f : -1f);
 					Vector2 pixel = Pixel(at);
 					AssertThat(pixel.X).IsBetween(part.Position.X, part.End.X);
 					AssertThat(pixel.Y).IsBetween(part.Position.Y, part.End.Y);
@@ -59,9 +59,43 @@ public class UiFigureStageCropTests
 	public void TooLargeFallsBackToTheWholeView()
 	{
 		var whole = new Rect2I(Vector2I.Zero, Screen);
-		AssertThat(Engine_UiFigureStage.CropFor(new Vector3(0f, 0f, -Plane), 12f, Canvas, Screen)).IsEqual(whole);
-		AssertThat(Engine_UiFigureStage.CropFor(new Vector3(0f, 0f, -1f), 1f, Canvas, Screen)).IsEqual(whole);
-		AssertThat(Engine_UiFigureStage.CropFor(new Vector3(0f, 0f, -Plane), 0f, Canvas, Screen)).IsEqual(whole);
+		AssertThat(Engine_UiFigureStage.CropFor(new Vector3(0f, 0f, -Plane), Vector3.One * 12f, Canvas, Screen)).IsEqual(whole);
+		AssertThat(Engine_UiFigureStage.CropFor(new Vector3(0f, 0f, -1f), Vector3.One, Canvas, Screen)).IsEqual(whole);
+		AssertThat(Engine_UiFigureStage.CropFor(new Vector3(0f, 0f, -Plane), Vector3.Zero, Canvas, Screen)).IsEqual(whole);
+	}
+
+	/// <summary>
+	/// A posed figure's box follows its bones, not the pose it was bound in, and keeps room for
+	/// what stands off them: arms spread when bound and hanging now, a tail behind.
+	/// </summary>
+	[TestCase]
+	public void APosedFigureIsHeldByItsBones()
+	{
+		Vector3[] bound = { new(-0.8f, 1.5f, 0f), new(0.8f, 1.5f, 0f), new(0f, 0.1f, 0f), new(0f, 1.7f, 0f) };
+		Vector3[] hanging = { new(-0.3f, 0.8f, 0f), new(0.3f, 0.8f, 0f), new(0f, 0.1f, 0f), new(0f, 1.7f, 0f) };
+		var mesh = new Aabb(new Vector3(-0.9f, 0f, -0.6f), new Vector3(1.8f, 1.9f, 0.8f));
+
+		Aabb box = Engine_UiFigureStage.PosedBounds(hanging, bound, mesh);
+		AssertThat(box.Size.X).IsLess(mesh.Size.X + 0.05f);
+		AssertThat(box.HasPoint(new Vector3(0f, 0.9f, -0.59f))).IsTrue();
+		AssertThat(box.HasPoint(new Vector3(0f, 1.9f, 0f))).IsTrue();
+		AssertThat(Engine_UiFigureStage.PosedBounds(default, bound, mesh)).IsEqual(mesh);
+	}
+
+	/// <summary>A figure breathing across a size step keeps its view; one that outgrows it, or shrinks far, does not.</summary>
+	[TestCase]
+	public void ASmallChangeKeepsTheSize()
+	{
+		var held = new Vector2I(640, 1024);
+		var part = new Rect2I(100, 200, 512, 960);
+		Rect2I kept = Engine_UiFigureStage.KeepSize(part, held);
+		AssertThat(kept.Size).IsEqual(held);
+		AssertThat(kept.Encloses(part)).IsTrue();
+
+		var taller = new Rect2I(100, 200, 512, 1088);
+		AssertThat(Engine_UiFigureStage.KeepSize(taller, held)).IsEqual(taller);
+		var small = new Rect2I(100, 200, 128, 128);
+		AssertThat(Engine_UiFigureStage.KeepSize(small, held)).IsEqual(small);
 	}
 
 	/// <summary>Where a stage point falls on the whole view: 100 units a metre at the canvas plane.</summary>

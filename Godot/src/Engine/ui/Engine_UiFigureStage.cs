@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 
@@ -120,13 +121,13 @@ public partial class Engine_UiFigureStage : Node3D
 	{
 		view.AddChild(new WorldEnvironment
 		{
-			Environment = new Environment
+			Environment = new Godot.Environment
 			{
-				BackgroundMode = Environment.BGMode.ClearColor,
-				AmbientLightSource = Environment.AmbientSource.Color,
+				BackgroundMode = Godot.Environment.BGMode.ClearColor,
+				AmbientLightSource = Godot.Environment.AmbientSource.Color,
 				AmbientLightColor = new Color(0.3f, 0.3f, 0.3f),
 				AmbientLightEnergy = 1f,
-				TonemapMode = Environment.ToneMapper.Linear,
+				TonemapMode = Godot.Environment.ToneMapper.Linear,
 			},
 		});
 
@@ -175,17 +176,17 @@ public partial class Engine_UiFigureStage : Node3D
 	private double _idle;
 
 	/// <summary>
-	/// The part of a <paramref name="pixels"/> view a sphere covers, in pixels from the view's top
+	/// The part of a <paramref name="pixels"/> view a box covers, in pixels from the view's top
 	/// left; it may reach past the view's edge. The whole view when the part would not be smaller,
-	/// or when the sphere reaches the camera. <paramref name="centre"/> and
-	/// <paramref name="radius"/> are in stage metres, <paramref name="canvas"/> is the visible
+	/// or when the box reaches the camera. <paramref name="centre"/> and <paramref name="half"/>
+	/// (half the box on each axis) are in stage metres, <paramref name="canvas"/> is the visible
 	/// canvas in canvas units. Pure.
 	/// </summary>
-	public static Rect2I CropFor(Vector3 centre, float radius, Vector2 canvas, Vector2I pixels)
+	public static Rect2I CropFor(Vector3 centre, Vector3 half, Vector2 canvas, Vector2I pixels)
 	{
 		var whole = new Rect2I(Vector2I.Zero, pixels);
 		float depth = -centre.Z;
-		if (!(radius > 0f) || !(depth - radius > Near) || !(canvas.X > 0f) || !(canvas.Y > 0f))
+		if (!(half.X > 0f) || !(half.Y > 0f) || !(half.Z >= 0f) || !(depth - half.Z > Near) || !(canvas.X > 0f) || !(canvas.Y > 0f))
 		{
 			return whole;
 		}
@@ -194,9 +195,9 @@ public partial class Engine_UiFigureStage : Node3D
 		float slope = CanvasPlaneDistance / MetresPerCanvasUnit;
 		var perSlope = new Vector2(slope * pixels.X / canvas.X, slope * pixels.Y / canvas.Y);
 		Vector2 middle = new Vector2(centre.X, -centre.Y) / depth;
-		Vector2 reach = new(Reach(centre.X), Reach(centre.Y));
-		Vector2 half = reach * perSlope + new Vector2(CropMargin, CropMargin);
-		var size = new Vector2I(Step(half.X), Step(half.Y));
+		Vector2 reach = new(Reach(centre.X, half.X), Reach(centre.Y, half.Y));
+		Vector2 cover = reach * perSlope + new Vector2(CropMargin, CropMargin);
+		var size = new Vector2I(Step(cover.X), Step(cover.Y));
 		if (size.X >= pixels.X || size.Y >= pixels.Y)
 		{
 			return whole;
@@ -205,18 +206,70 @@ public partial class Engine_UiFigureStage : Node3D
 		Vector2 corner = middle * perSlope + (Vector2)pixels * 0.5f - (Vector2)size * 0.5f;
 		return new Rect2I((Vector2I)corner.Round(), size);
 
-		// The furthest the sphere's box reaches from its centre's slope, at its near or far face.
-		float Reach(float across)
+		// The furthest the box reaches from its centre's slope, at its near or far face.
+		float Reach(float across, float side)
 		{
-			float high = across + radius;
-			float low = across - radius;
-			float highest = high / (high > 0f ? depth - radius : depth + radius);
-			float lowest = low / (low < 0f ? depth - radius : depth + radius);
+			float high = across + side;
+			float low = across - side;
+			float highest = high / (high > 0f ? depth - half.Z : depth + half.Z);
+			float lowest = low / (low < 0f ? depth - half.Z : depth + half.Z);
 			return Mathf.Max(highest - across / depth, across / depth - lowest);
 		}
 
 		// One pixel over for the corner's rounding.
-		static int Step(float half) => (Mathf.CeilToInt(2f * half + 1f) + CropStep - 1) / CropStep * CropStep;
+		static int Step(float side) => (Mathf.CeilToInt(2f * side + 1f) + CropStep - 1) / CropStep * CropStep;
+	}
+
+	/// <summary>
+	/// A box holding a posed model, in the model's own space: every bone where it stands now, and
+	/// around them the most the skin stands off the bones of the mesh as it was bound (a tail, a
+	/// brim, a coat's hem), never less than an eighth of the mesh. <paramref name="mesh"/> is the
+	/// bound mesh's box, <paramref name="bound"/> its bones there. Pure.
+	/// </summary>
+	public static Aabb PosedBounds(ReadOnlySpan<Vector3> posed, ReadOnlySpan<Vector3> bound, Aabb mesh)
+	{
+		if (posed.IsEmpty || bound.IsEmpty)
+		{
+			return mesh;
+		}
+
+		Aabb frame = Around(bound);
+		Vector3 under = frame.Position - mesh.Position;
+		Vector3 over = mesh.End - frame.End;
+		float skin = mesh.Size.Length() * 0.125f;
+		for (int axis = 0; axis < 3; ++axis)
+		{
+			skin = Mathf.Max(skin, Mathf.Max(under[axis], over[axis]));
+		}
+
+		return Around(posed).Grow(skin);
+	}
+
+	private static Aabb Around(ReadOnlySpan<Vector3> points)
+	{
+		var box = new Aabb(points[0], Vector3.Zero);
+		foreach (Vector3 point in points)
+		{
+			box = box.Expand(point);
+		}
+
+		return box;
+	}
+
+	/// <summary>
+	/// <paramref name="part"/> grown about its middle to the size the view already has, when that
+	/// covers it with at most four steps to spare: a breathing figure crosses a step again and again,
+	/// and each new size would make new render targets. Pure.
+	/// </summary>
+	public static Rect2I KeepSize(Rect2I part, Vector2I held)
+	{
+		Vector2I spare = held - part.Size;
+		if (spare.X < 0 || spare.Y < 0 || spare.X > 4 * CropStep || spare.Y > 4 * CropStep)
+		{
+			return part;
+		}
+
+		return new Rect2I(part.Position - spare / 2, held);
 	}
 
 	/// <summary>
@@ -445,20 +498,71 @@ public partial class Engine_UiFigureStage : Node3D
 		figure.Body.Transform = StageFromCanvas(canvas);
 		figure.Body.Visible = true;
 
-		// A posed body can reach past its mesh's bounds, so only a model without a rig is cropped.
-		if (source.Skin is null && rig is null)
+		if (rig is not null && source.Skin is null)
 		{
-			Aabb box = mesh.GetAabb();
-			Vector3 scale = figure.Body.Transform.Basis.Scale.Abs();
-			float radius = box.Size.Length() * 0.5f * Mathf.Max(scale.X, Mathf.Max(scale.Y, scale.Z));
-			Look(CropFor(figure.Body.Transform * box.GetCenter(), radius, _canvas, _canvasPixels));
+			// Posed, with nothing stating where its bones were bound.
+			LookAtWhole();
+			Refresh();
+			return report;
+		}
+
+		Aabb box = mesh.GetAabb();
+		Vector3 centre;
+		Vector3 half;
+		if (rig is not null && source.Skin is { } skin)
+		{
+			box = figure.Body.Transform * PosedBounds(PosedBones(rig), BoundBones(skin), box);
+			centre = box.GetCenter();
+			half = box.Size * 0.5f;
 		}
 		else
 		{
-			LookAtWhole();
+			// An item spins; the sphere around it keeps one size at every angle.
+			Vector3 scale = figure.Body.Transform.Basis.Scale.Abs();
+			centre = figure.Body.Transform * box.GetCenter();
+			half = Vector3.One * (box.Size.Length() * 0.5f * Mathf.Max(scale.X, Mathf.Max(scale.Y, scale.Z)));
 		}
+
+		Look(KeepSize(CropFor(centre, half, _canvas, _canvasPixels), _view.Size));
 
 		Refresh();
 		return report;
+	}
+
+	private Vector3[] _posed = Array.Empty<Vector3>();
+	private Vector3[] _bound = Array.Empty<Vector3>();
+	private Skin? _boundSkin;
+
+	/// <summary>Where each bone of <paramref name="rig"/> stands now, in the skinned mesh's own space.</summary>
+	private Vector3[] PosedBones(Skeleton3D rig)
+	{
+		int count = rig.GetBoneCount();
+		if (_posed.Length != count)
+		{
+			_posed = new Vector3[count];
+		}
+
+		for (int bone = 0; bone < count; ++bone)
+		{
+			_posed[bone] = rig.GetBoneGlobalPose(bone).Origin;
+		}
+
+		return _posed;
+	}
+
+	/// <summary>Where each bone of <paramref name="skin"/> stood when the mesh was bound to it.</summary>
+	private Vector3[] BoundBones(Skin skin)
+	{
+		if (!ReferenceEquals(_boundSkin, skin))
+		{
+			_boundSkin = skin;
+			_bound = new Vector3[skin.GetBindCount()];
+			for (int bind = 0; bind < _bound.Length; ++bind)
+			{
+				_bound[bind] = skin.GetBindPose(bind).AffineInverse().Origin;
+			}
+		}
+
+		return _bound;
 	}
 }
