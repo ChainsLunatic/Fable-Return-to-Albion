@@ -256,6 +256,8 @@ public partial class GameLoadingScreen : Node
 		_layer.AddChild(_menuPillarbox);
 	}
 
+	private float _lastAppliedFade = float.NaN;
+
 	/// <summary>
 	/// One frame of the loading screen. Call from the owner's <c>_Process</c>.
 	///
@@ -263,23 +265,16 @@ public partial class GameLoadingScreen : Node
 	/// render thread ticks it, and the game thread's one unbounded wait sits on it reaching its
 	/// end. Sampling it on a slower schedule would show a loading screen snapping rather than
 	/// fading, and would risk missing the frame it finishes on.
+	///
+	/// NOT GATED ON THE GUEST'S FRAME either: a save states its screen in the middle of a guest frame
+	/// and holds that frame until it is written, so a poll that skipped a frame it had read would miss it.
 	/// </summary>
-	private uint _lastLoadingPollGuestFrame;
-	private float _lastAppliedFade = float.NaN;
-
 	public void Poll()
 	{
 		if (_furniture is null)
 		{
 			return;
 		}
-
-		uint guestFrame = Refii.Core.Engine_GuestFrame.Frame;
-		if (!IsShowing && !GameWorld.CoverHeld && guestFrame != 0u && guestFrame == _lastLoadingPollGuestFrame)
-		{
-			return;
-		}
-		_lastLoadingPollGuestFrame = guestFrame;
 
 		// THE FIRST BRIDGE READ OF THE FRAME, and it used to be an unguarded one.
 		//
