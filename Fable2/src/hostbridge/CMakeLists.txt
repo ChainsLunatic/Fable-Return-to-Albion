@@ -78,4 +78,6 @@ endfunction()
 if(NOT CMAKE_CROSSCOMPILING AND TARGET refii_hooks)
     refii_add_hook_test(book_levers_test gui_screen_stub_book_levers.cpp
         "item books: a change of clothes restates the list")
+    refii_add_hook_test(gift_screen_test gui_screen_stub_gift.cpp
+        "gift book: a row fills both pages")
 endif()
