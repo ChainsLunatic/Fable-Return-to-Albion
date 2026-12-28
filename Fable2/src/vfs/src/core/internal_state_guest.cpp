@@ -10,8 +10,9 @@
 #include <sys/uio.h>
 #include <unistd.h>
 #if defined(__APPLE__)
+// Not <mach/mach_vm.h>: the bundled zig, which compiles this file on the player's Mac, does not
+// ship it. On arm64 the vm_* calls below take the same 64-bit addresses and sizes.
 #include <mach/mach.h>
-#include <mach/mach_vm.h>
 #endif
 #endif
 #include <array>
@@ -585,10 +586,10 @@ size_t TryCopyGuestBytes(uint8_t* base, uint32_t guest_address, void* dst,
       ReadProcessMemory(GetCurrentProcess(), remote_base, dst, length, &read_bytes);
   return (read_ok || read_bytes != 0) ? static_cast<size_t>(read_bytes) : 0;
 #elif defined(__APPLE__)
-  mach_vm_size_t copied = 0;
-  return mach_vm_read_overwrite(mach_task_self(), reinterpret_cast<mach_vm_address_t>(remote_base),
-                                length, reinterpret_cast<mach_vm_address_t>(dst),
-                                &copied) == KERN_SUCCESS
+  vm_size_t copied = 0;
+  return vm_read_overwrite(mach_task_self(), reinterpret_cast<vm_address_t>(remote_base),
+                           length, reinterpret_cast<vm_address_t>(dst),
+                           &copied) == KERN_SUCCESS
              ? static_cast<size_t>(copied)
              : 0;
 #else
@@ -1073,11 +1074,11 @@ std::string FormatGuestWords(uint8_t* base, uint32_t guest, uint32_t word_count)
                                     ? static_cast<std::ptrdiff_t>(read_bytes)
                                     : -1;
 #elif defined(__APPLE__)
-  mach_vm_size_t read_bytes = 0;
+  vm_size_t read_bytes = 0;
   const std::ptrdiff_t copied =
-      mach_vm_read_overwrite(mach_task_self(), reinterpret_cast<mach_vm_address_t>(remote_base),
-                             want, reinterpret_cast<mach_vm_address_t>(words.data()),
-                             &read_bytes) == KERN_SUCCESS
+      vm_read_overwrite(mach_task_self(), reinterpret_cast<vm_address_t>(remote_base),
+                        want, reinterpret_cast<vm_address_t>(words.data()),
+                        &read_bytes) == KERN_SUCCESS
           ? static_cast<std::ptrdiff_t>(read_bytes)
           : -1;
 #else
