@@ -42,14 +42,7 @@ public partial class Engine_UiFigureStage : Node3D
 
 	private const float Far = 60f;
 
-	private readonly SubViewport _view = new()
-	{
-		Name = "FigureView",
-		OwnWorld3D = true,
-		TransparentBg = true,
-		Msaa3D = Viewport.Msaa.Msaa4X,
-		RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
-	};
+	private readonly SubViewport _view = NewView("FigureView");
 
 	private readonly Camera3D _camera = new()
 	{
@@ -79,7 +72,53 @@ public partial class Engine_UiFigureStage : Node3D
 	{
 		AddChild(_view);
 		_view.AddChild(_camera);
-		_view.AddChild(new WorldEnvironment
+		Light(_view);
+
+		_screen.Mesh = new QuadMesh { Size = Vector2.One };
+		_screen.MaterialOverride = new StandardMaterial3D
+		{
+			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+			AlbedoTexture = _view.GetTexture(),
+		};
+		AddChild(_screen);
+		Visible = false;
+	}
+
+	/// <summary>
+	/// A small lit stage view drawing <paramref name="mesh"/> once in every material a model can be
+	/// dressed in, for the start-up shader pass: a stage's antialiased view needs pipelines of its
+	/// own, and the first item shown would otherwise build them in the middle of play. The caller
+	/// owns the view.
+	/// </summary>
+	public static SubViewport WarmupView(Mesh mesh)
+	{
+		SubViewport view = NewView("FigureWarmup");
+		view.Size = new Vector2I(64, 64);
+		view.RenderTargetUpdateMode = SubViewport.UpdateMode.Always;
+		view.AddChild(new Camera3D { Position = new Vector3(0f, 0f, 4f), Current = true });
+		Light(view);
+		foreach (StandardMaterial3D material in Engine_UiStageMaterial.Variants())
+		{
+			view.AddChild(new MeshInstance3D { Mesh = mesh, MaterialOverride = material });
+		}
+
+		return view;
+	}
+
+	private static SubViewport NewView(string name) => new()
+	{
+		Name = name,
+		OwnWorld3D = true,
+		TransparentBg = true,
+		Msaa3D = Viewport.Msaa.Msaa4X,
+		RenderTargetUpdateMode = SubViewport.UpdateMode.Disabled,
+	};
+
+	private static void Light(SubViewport view)
+	{
+		view.AddChild(new WorldEnvironment
 		{
 			Environment = new Environment
 			{
@@ -95,7 +134,7 @@ public partial class Engine_UiFigureStage : Node3D
 		// left, at the original's 13:18:20.
 		var key = new DirectionalLight3D { Name = "Key", LightEnergy = 1.1f, ShadowEnabled = false };
 		key.LookAtFromPosition(new Vector3(1.5f, 2.5f, 2f), Vector3.Zero, Vector3.Up);
-		_view.AddChild(key);
+		view.AddChild(key);
 		var rim = new DirectionalLight3D
 		{
 			Name = "Rim",
@@ -104,35 +143,129 @@ public partial class Engine_UiFigureStage : Node3D
 			ShadowEnabled = false,
 		};
 		rim.LookAtFromPosition(new Vector3(-1.5f, 0.5f, -2f), Vector3.Zero, Vector3.Up);
-		_view.AddChild(rim);
-
-		_screen.Mesh = new QuadMesh { Size = Vector2.One };
-		_screen.MaterialOverride = new StandardMaterial3D
-		{
-			ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-			Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-			CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-			AlbedoTexture = _view.GetTexture(),
-		};
-		AddChild(_screen);
-		Visible = false;
+		view.AddChild(rim);
 	}
 
 	/// <summary>
-	/// Covers the visible canvas: <paramref name="halfWidth"/> by <paramref name="height"/> canvas
-	/// units centred on this node, rendered at <paramref name="pixels"/>. Call once a frame while
-	/// the stage is up.
+	/// States the visible canvas: <paramref name="halfWidth"/> by <paramref name="height"/> canvas
+	/// units centred on this node, <paramref name="pixels"/> on screen. Call once a frame while
+	/// the stage is up, before the figures are stood.
 	/// </summary>
 	public void Frame(float halfWidth, float height, Vector2I pixels)
 	{
-		_screen.Scale = new Vector3(2f * halfWidth, height, 1f);
-		if (pixels.X > 0 && pixels.Y > 0 && _view.Size != pixels)
+		_canvas = new Vector2(2f * halfWidth, height);
+		_canvasPixels = pixels;
+	}
+
+	private Vector2 _canvas;
+
+	private Vector2I _canvasPixels;
+
+	/// <summary>The step a cropped view's size is rounded up to, so a turning model keeps one size.</summary>
+	private const int CropStep = 64;
+
+	/// <summary>Pixels left free around a cropped model, for the antialiased edge.</summary>
+	private const int CropMargin = 4;
+
+	/// <summary>How long the view keeps its render targets after the last figure went down.</summary>
+	private const double ReleaseSeconds = 10.0;
+
+	private static readonly Vector2I ReleasedSize = new(2, 2);
+
+	private double _idle;
+
+	/// <summary>
+	/// The part of a <paramref name="pixels"/> view a sphere covers, in pixels from the view's top
+	/// left; it may reach past the view's edge. The whole view when the part would not be smaller,
+	/// or when the sphere reaches the camera. <paramref name="centre"/> and
+	/// <paramref name="radius"/> are in stage metres, <paramref name="canvas"/> is the visible
+	/// canvas in canvas units. Pure.
+	/// </summary>
+	public static Rect2I CropFor(Vector3 centre, float radius, Vector2 canvas, Vector2I pixels)
+	{
+		var whole = new Rect2I(Vector2I.Zero, pixels);
+		float depth = -centre.Z;
+		if (!(radius > 0f) || !(depth - radius > Near) || !(canvas.X > 0f) || !(canvas.Y > 0f))
 		{
-			_view.Size = pixels;
+			return whole;
 		}
 
-		// The angle that puts `height` canvas units at the canvas plane across the full view.
-		_camera.Fov = Engine_UiParticleRule.FieldOfViewDegrees(height);
+		// Pixels per unit of slope: the canvas plane is CanvasPlaneDistance out.
+		float slope = CanvasPlaneDistance / MetresPerCanvasUnit;
+		var perSlope = new Vector2(slope * pixels.X / canvas.X, slope * pixels.Y / canvas.Y);
+		Vector2 middle = new Vector2(centre.X, -centre.Y) / depth;
+		Vector2 reach = new(Reach(centre.X), Reach(centre.Y));
+		Vector2 half = reach * perSlope + new Vector2(CropMargin, CropMargin);
+		var size = new Vector2I(Step(half.X), Step(half.Y));
+		if (size.X >= pixels.X || size.Y >= pixels.Y)
+		{
+			return whole;
+		}
+
+		Vector2 corner = middle * perSlope + (Vector2)pixels * 0.5f - (Vector2)size * 0.5f;
+		return new Rect2I((Vector2I)corner.Round(), size);
+
+		// The furthest the sphere's box reaches from its centre's slope, at its near or far face.
+		float Reach(float across)
+		{
+			float high = across + radius;
+			float low = across - radius;
+			float highest = high / (high > 0f ? depth - radius : depth + radius);
+			float lowest = low / (low < 0f ? depth - radius : depth + radius);
+			return Mathf.Max(highest - across / depth, across / depth - lowest);
+		}
+
+		// One pixel over for the corner's rounding.
+		static int Step(float half) => (Mathf.CeilToInt(2f * half + 1f) + CropStep - 1) / CropStep * CropStep;
+	}
+
+	/// <summary>
+	/// Points the view, the camera and the quad at one part of the canvas. The camera keeps its
+	/// place and looks through that part of the full view, so what it draws lands on the same
+	/// pixels as a view of the whole canvas would put it.
+	/// </summary>
+	private void Look(Rect2I part)
+	{
+		if (_canvasPixels.X <= 0 || _canvasPixels.Y <= 0)
+		{
+			return;
+		}
+
+		_idle = 0.0;
+		if (_view.Size != part.Size)
+		{
+			_view.Size = part.Size;
+		}
+
+		Vector2 unitsPerPixel = _canvas / (Vector2)_canvasPixels;
+		Vector2 size = (Vector2)part.Size * unitsPerPixel;
+		Vector2 middle = ((Vector2)part.Position + ((Vector2)part.Size - (Vector2)_canvasPixels) * 0.5f) * unitsPerPixel;
+		middle.Y = -middle.Y;
+		_screen.Scale = new Vector3(size.X, size.Y, 1f);
+		_screen.Position = new Vector3(middle.X, middle.Y, 0f);
+
+		float atNear = MetresPerCanvasUnit * Near / CanvasPlaneDistance;
+		_camera.SetFrustum(size.Y * atNear, middle * atNear, Near, Far);
+	}
+
+	private void LookAtWhole() => Look(new Rect2I(Vector2I.Zero, _canvasPixels));
+
+	/// <summary>
+	/// Gives the render targets back once the stage has stood empty for a while. At 4K they are
+	/// about 730 MB, which a hidden view would otherwise hold for the rest of the session.
+	/// </summary>
+	public override void _Process(double delta)
+	{
+		if (Visible || _view.Size == ReleasedSize)
+		{
+			return;
+		}
+
+		_idle += delta;
+		if (_idle >= ReleaseSeconds)
+		{
+			_view.Size = ReleasedSize;
+		}
 	}
 
 	/// <summary>
@@ -205,6 +338,7 @@ public partial class Engine_UiFigureStage : Node3D
 		float scale = (scalePercent > 0f ? scalePercent : AuthoredScalePercent) * 0.01f;
 		figure.Body.Basis = new Basis(Vector3.Up, heading).Scaled(Vector3.One * scale);
 		figure.Body.Visible = true;
+		LookAtWhole();
 		Refresh();
 		return true;
 	}
@@ -298,8 +432,8 @@ public partial class Engine_UiFigureStage : Node3D
 			figure.Body.Skin = source.Skin;
 		}
 
-		if (!source.Skeleton.IsEmpty && source.GetNodeOrNull<Skeleton3D>(source.Skeleton) is { } rig &&
-			rig.IsInsideTree() && figure.Body.IsInsideTree())
+		Skeleton3D? rig = source.Skeleton.IsEmpty ? null : source.GetNodeOrNull<Skeleton3D>(source.Skeleton);
+		if (rig is not null && rig.IsInsideTree() && figure.Body.IsInsideTree())
 		{
 			NodePath path = figure.Body.GetPathTo(rig);
 			if (figure.Body.Skeleton != path)
@@ -310,6 +444,20 @@ public partial class Engine_UiFigureStage : Node3D
 
 		figure.Body.Transform = StageFromCanvas(canvas);
 		figure.Body.Visible = true;
+
+		// A posed body can reach past its mesh's bounds, so only a model without a rig is cropped.
+		if (source.Skin is null && rig is null)
+		{
+			Aabb box = mesh.GetAabb();
+			Vector3 scale = figure.Body.Transform.Basis.Scale.Abs();
+			float radius = box.Size.Length() * 0.5f * Mathf.Max(scale.X, Mathf.Max(scale.Y, scale.Z));
+			Look(CropFor(figure.Body.Transform * box.GetCenter(), radius, _canvas, _canvasPixels));
+		}
+		else
+		{
+			LookAtWhole();
+		}
+
 		Refresh();
 		return report;
 	}
