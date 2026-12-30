@@ -225,6 +225,28 @@ public sealed class Engine_UiSceneBuilder
 	private static readonly StringName LiveAccumMeta = "live_accum";
 	private static readonly StringName OpacityAccumulatedMeta = "opacity_accumulated";
 	private static readonly StringName LookAtPointMeta = "lookatpoint";
+	internal static readonly StringName ObjectIdMeta = "object_id";
+	private static readonly StringName OrdinalMeta = "ordinal";
+	private static readonly StringName ElementTypeMeta = "element_type";
+	private static readonly StringName NameSynthesisedMeta = "name_synthesised";
+	private static readonly StringName SlideInactiveMeta = "slide_inactive";
+	private static readonly StringName OpacityInheritedMeta = "opacity_inherited";
+	private static readonly StringName TextMeta = "text";
+	private static readonly StringName TextTagMeta = "text_tag";
+	private static readonly StringName TextLocalisedMeta = "text_localised";
+	private static readonly StringName TextSizeMeta = "text_size";
+	private static readonly StringName TextHalignMeta = "text_halign";
+	private static readonly StringName TextValignMeta = "text_valign";
+	private static readonly StringName TextWrapMeta = "text_wrap";
+	private static readonly StringName TextBoxMeta = "text_box";
+	private static readonly StringName TextColourMeta = "text_colour";
+	private static readonly StringName TextTruncateMeta = "text_truncate";
+	private static readonly StringName TextStyleMeta = "text_style";
+	private static readonly StringName TextLinesMeta = "text_lines";
+	private static readonly StringName TexturePathMeta = "texture_path";
+	private static readonly StringName TextureHashMeta = "texture_hash";
+	private static readonly StringName DegenerateUvMeta = "degenerate_uv";
+	private static readonly StringName BaseSizeMeta = "base_size";
 	private static readonly StringName AuthoredAlphaMetaName = AuthoredAlphaMeta;
 
 	private static ImageTexture? _fallbackWhiteTexture;
@@ -482,7 +504,7 @@ public sealed class Engine_UiSceneBuilder
 				return null;
 
 			var passthrough = new Node3D { Name = SanitizeName(n.Name) };
-			passthrough.SetMeta("element_type", "Material");
+			passthrough.SetMeta(ElementTypeMeta, "Material");
 			foreach (UiNode materialChild in n.Children)
 			{
 				Node3D? builtChild = BuildNode(materialChild);
@@ -537,22 +559,22 @@ public sealed class Engine_UiSceneBuilder
 				new Vector3(n.PositionX, n.PositionY, ToGodotZ(n.PositionZ));
 		}
 
-		node.SetMeta("object_id", n.ObjectId);
-		node.SetMeta("ordinal", n.Ordinal);
+		node.SetMeta(ObjectIdMeta, n.ObjectId);
+		node.SetMeta(OrdinalMeta, n.Ordinal);
 
 		// A clone inherits its pivot and nothing restates it: `framecloning.dis main.1/main.2`
 		// call clone(source, self.parent) and set nothing, and the placement pass writes only
 		// position.x/y, opacity, scale.x/y (`framesizeandpositioning.dis main.6` constant table).
 		// Duplicate() carries this meta across.
-		node.SetMeta("pivot", new Vector3(n.PivotX, n.PivotY, ToGodotZ(n.PivotZ)));
+		node.SetMeta(PivotMeta, new Vector3(n.PivotX, n.PivotY, ToGodotZ(n.PivotZ)));
 
-		node.SetMeta("element_type", n.Type.ToString());
+		node.SetMeta(ElementTypeMeta, n.Type.ToString());
 		if (!n.HasAuthoredName)
-			node.SetMeta("name_synthesised", true);
+			node.SetMeta(NameSynthesisedMeta, true);
 		if (parked)
 		{
 			// Present for the catalogue, absent from the frame — see KeepInactiveForCatalogue.
-			node.SetMeta("slide_inactive", true);
+			node.SetMeta(SlideInactiveMeta, true);
 			node.Visible = false;
 		}
 		if (n.Opacity < 100f)
@@ -565,7 +587,7 @@ public sealed class Engine_UiSceneBuilder
 		// other two, since dividing the accumulated by the group's own value fails exactly when
 		// the group sits at zero. A host re-running a group opacity write needs it.
 		if (parentOpacity < 1f)
-			node.SetMeta("opacity_inherited", parentOpacity);
+			node.SetMeta(OpacityInheritedMeta, parentOpacity);
 
 		foreach (UiNode child in n.Children)
 		{
@@ -646,24 +668,24 @@ public sealed class Engine_UiSceneBuilder
 		{
 			CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
 		};
-		node.SetMeta("text", text.Display);
-		node.SetMeta("text_tag", text.Tag);
-		node.SetMeta("text_localised", text.Localised);
-		node.SetMeta("text_size", text.Size);
-		node.SetMeta("text_halign", text.HorzAlign);
-		node.SetMeta("text_valign", text.VertAlign);
-		node.SetMeta("text_wrap", text.WrapMode);
-		node.SetMeta("text_box", new Vector2(text.BoxWidth, text.BoxHeight));
-		node.SetMeta("text_colour", new Color(text.R, text.G, text.B));
+		node.SetMeta(TextMeta, text.Display);
+		node.SetMeta(TextTagMeta, text.Tag);
+		node.SetMeta(TextLocalisedMeta, text.Localised);
+		node.SetMeta(TextSizeMeta, text.Size);
+		node.SetMeta(TextHalignMeta, text.HorzAlign);
+		node.SetMeta(TextValignMeta, text.VertAlign);
+		node.SetMeta(TextWrapMeta, text.WrapMode);
+		node.SetMeta(TextBoxMeta, new Vector2(text.BoxWidth, text.BoxHeight));
+		node.SetMeta(TextColourMeta, new Color(text.R, text.G, text.B));
 		if (text.Truncate > 0)
 		{
-			node.SetMeta("text_truncate", text.Truncate);
+			node.SetMeta(TextTruncateMeta, text.Truncate);
 		}
 
 		// The draw style rides the node as the truncate does, so a re-mesh keeps the outline.
 		if (Engine_UiTextContract.Active.Outlines && text.Style != 3)
 		{
-			node.SetMeta("text_style", text.Style);
+			node.SetMeta(TextStyleMeta, text.Style);
 		}
 
 		if (FontResolver?.Invoke(text.Size) is not { } selection)
@@ -706,7 +728,7 @@ public sealed class Engine_UiSceneBuilder
 		Paint(node, _textMaterials, look, TextMaterialFor);
 		SetVisibilityLayer(node, _inheritedOpacity);
 
-		node.SetMeta("text_lines", lines);
+		node.SetMeta(TextLinesMeta, lines);
 		TextGlyphsBuilt += mesh.SurfaceGetArrayLen(0) / 4;
 		return node;
 	}
@@ -875,8 +897,8 @@ public sealed class Engine_UiSceneBuilder
 				// material built at 512 over-insets by half an original texel when sampling 1024,
 				// which crops rather than bleeds. Layout is unaffected — the quad is the shared
 				// mesh scaled by the node transform.
-				Vector2I baseSize = tex.HasMeta("base_size")
-					? tex.GetMeta("base_size").AsVector2I()
+				Vector2I baseSize = tex.HasMeta(BaseSizeMeta)
+					? tex.GetMeta(BaseSizeMeta).AsVector2I()
 					: new Vector2I(tex.GetWidth(), tex.GetHeight());
 				float du = 0.5f / Mathf.Max(baseSize.X, 1);
 				float dv = 0.5f / Mathf.Max(baseSize.Y, 1);
@@ -894,11 +916,11 @@ public sealed class Engine_UiSceneBuilder
 					UvScale = new Vector2(uScale, vScale),
 				};
 			}
-			mesh.SetMeta("texture_path", q.TexturePath);
+			mesh.SetMeta(TexturePathMeta, q.TexturePath);
 		}
-		mesh.SetMeta("texture_hash", q.TextureHash);
+		mesh.SetMeta(TextureHashMeta, q.TextureHash);
 		if (q.IsDegenerate)
-			mesh.SetMeta("degenerate_uv", true);
+			mesh.SetMeta(DegenerateUvMeta, true);
 
 		Paint(mesh, _quadMaterials, look, QuadMaterialFor);
 		return mesh;

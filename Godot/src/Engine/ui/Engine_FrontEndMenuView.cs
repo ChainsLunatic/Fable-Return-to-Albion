@@ -1229,7 +1229,7 @@ public partial class Engine_FrontEndMenuView : Node3D
 
 			if (RowTemplate is not null)
 			{
-				var frame = (Node3D)RowTemplate.Duplicate();
+				var frame = Engine_UiArtClone.Clone(RowTemplate);
 				frame.Name = "Frame";
 				// The template was authored at its own place in the presentation; the slot
 				// supplies the position.
@@ -1553,7 +1553,7 @@ public partial class Engine_FrontEndMenuView : Node3D
 	{
 		if (CursorTemplate is not null)
 		{
-			_cursor = (Node3D)CursorTemplate.Duplicate();
+			_cursor = Engine_UiArtClone.Clone(CursorTemplate);
 			_cursor.Name = "Cursor";
 
 			// `UpdateCursorColor` (`expandablemenuformatting.dis main.16` pc22-31) writes
