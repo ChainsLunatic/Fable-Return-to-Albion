@@ -41,6 +41,9 @@ public static class CoopHeroLua
 	/// <summary>Both chunks' text, for the save check's names (Engine_SaveLuaCheck).</summary>
 	internal static string LuaText => Source + "\n" + CameraSource;
 
+	/// <summary>The first chunk's text, for the tests that run it.</summary>
+	internal static string InitText => Source;
+
 	private const string Source = """
 		-- Refii core: co-op heroes. Patches the shipped scripts' tables; nothing replaces a file.
 		RefiiCoop = RefiiCoop or {}
@@ -1480,6 +1483,43 @@ public static class CoopHeroLua
 			end, "AIManager.IsEntityToUpdate")
 			AIManager.IsEntityToUpdate = C.IsEntityToUpdate
 		end
+
+		-- A SCENE SPEAKER STILL LEAVING ITS SCENE WHEN THE HERO SLEEPS. The shipped DoSleepFixUp
+		-- (postscriptsloaded.lua) clears a villager's CurrentBehaviour but keeps an ExitingBehaviour
+		-- that is the cutscene one. No other path leaves an exit without a current behaviour, and
+		-- AIManager:Update indexes the current one in both places it handles an exit
+		-- (MoveIntoNewBehaviour, and once RunExitFunction is done): it threw at that villager every
+		-- tick, so nobody after it in the list was updated again. The behaviour being left is put
+		-- back as the current, finished one, the state it was in before its exit began: the next
+		-- behaviour then starts its exit again, and RunExitFunction resumes the same coroutine.
+		C.Wrap("AIManager", "DoSleepFixUp", "Sleep", function(shipped)
+			return function(self, ...)
+				shipped(self, ...)
+				for _, entry in pairs(self.Entities) do
+					local groups = entry.BehaviourGroups
+					local leaving = groups.ExitingBehaviour
+					if leaving ~= nil and groups.CurrentBehaviour == nil then
+						for index, group in ipairs(groups) do
+							for _, behaviour in ipairs(group) do
+								if behaviour == leaving then
+									groups.CurrentBehaviourGroup = group
+									Brain.SetCurrentlyActiveBehaviourGroupIndex(entry.Entity, index)
+								end
+							end
+						end
+						-- Set when the scene behaviour was taken up again before it was left: the exit
+						-- still running is the old instance's, the newer one is already terminated.
+						if leaving.OldBehaviourInstance ~= nil then
+							leaving.BehaviourInstance = leaving.OldBehaviourInstance
+							leaving.OldBehaviourInstance = nil
+						end
+						groups.CurrentBehaviour = leaving
+						groups.CurrentBehaviourHasFinished = true
+						groups.ExitingBehaviour = nil
+					end
+				end
+			end
+		end)
 
 		-- ITEMS USED ON "THE DOG" (treat, collar, breed potions and books, the dig's happy dog)
 		-- act on the user's own dog. Only GetDog() is redirected: GetPlayerHero() is left alone.
