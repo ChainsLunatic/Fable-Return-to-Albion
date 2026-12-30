@@ -14562,3 +14562,11 @@ registers = ["r1"]
 name = "RefiiEngineIdleWaitCall"
 address = 0x82388344
 registers = ["r1"]
+
+# CECElectrified's update after its damage tick, at `lfs f0,0x2C(r31)`: r31 the component. True (its own hit removed
+# it) jumps to the epilogue, so no lightning starts on a dead victim (electrified_shock.cpp).
+[[midasm_hook]]
+name = "RefiiElectrifiedDiedOfShock"
+address = 0x8294D204
+registers = ["r31"]
+jump_address_on_true = 0x8294D508
