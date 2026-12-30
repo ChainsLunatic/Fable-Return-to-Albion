@@ -3284,7 +3284,7 @@ public sealed partial class Engine_HudView : Node3D, IEvaluatedExpressionHud
 
             built.Tinted[ordinal] = colour;
             _walkMutated = true;
-            if (Engine_UiElementTint.Tint(node, new Color(colour.R, colour.G, colour.B, colour.A), own: true))
+            if (Engine_UiElementTint.Tint(node, new Color(colour.R, colour.G, colour.B, colour.A)))
             {
                 built.ShownTexts.Remove(ordinal);
             }
@@ -3317,7 +3317,7 @@ public sealed partial class Engine_HudView : Node3D, IEvaluatedExpressionHud
             _walkMutated = true;
             UiNode? file = Screen is { } doc && ordinal >= 0 && ordinal < doc.Nodes.Length ? doc.Nodes[ordinal] : null;
             if (built.Binding.NodeFor(ordinal) is { } node && GodotObject.IsInstanceValid(node) &&
-                Engine_UiElementTint.Restore(node, file, own: true))
+                Engine_UiElementTint.Restore(node, file))
             {
                 built.ShownTexts.Remove(ordinal);
             }
