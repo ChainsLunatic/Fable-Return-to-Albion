@@ -362,6 +362,9 @@ public sealed class Engine_UiSceneBuilder
 		QuadsBuilt = TexturesResolved = TextsBuilt = DegenerateQuads = TextGlyphsBuilt = 0;
 		MasksApplied = 0;
 		MasksSkipped = 0;
+		_textLayouts.Clear();
+		_quadMaterials.Clear();
+		_textMaterials.Clear();
 		_screen = screen;
 		_inheritedOpacity = 1f;
 		_guestChain = Basis.Identity;
@@ -422,7 +425,7 @@ public sealed class Engine_UiSceneBuilder
 			return;
 		}
 
-		if (node is MeshInstance3D mesh && mesh.MaterialOverride is ShaderMaterial material)
+		if (node is MeshInstance3D mesh && EnsureOwnedMaterial(mesh) is { } material)
 		{
 			if (material.Shader == QuadShader)
 			{
@@ -667,7 +670,7 @@ public sealed class Engine_UiSceneBuilder
 			return node;
 
 		(UiFont font, float scale) = selection;
-		Engine_UiTextMesh.Built built = Engine_UiTextMesh.Build(text, font.Font, scale);
+		Engine_UiTextMesh.Built built = LayOut(text, font, scale);
 		int lines = built.LineCount;
 
 		// Icons first: a string can carry them with no glyphs at all (a lone `<gold_img>` is a
@@ -698,12 +701,10 @@ public sealed class Engine_UiSceneBuilder
 		// The authored alpha is overwritten with 1.0 by the engine — a .bgf's text colour is
 		// always opaque. The opacity CHAIN is a separate value and does apply, so a label under
 		// a group faded to 0 fades with it.
-		var textMaterial =
-			TextMaterial(new Color(text.R, text.G, text.B, _inheritedOpacity), font.Atlas);
-		ApplyClip(textMaterial, n);
-		node.MaterialOverride = textMaterial;
+		var look = new TextLook(
+			new Color(text.R, text.G, text.B, _inheritedOpacity), font.Atlas, ClipFor(n));
+		Paint(node, _textMaterials, look, TextMaterialFor);
 		SetVisibilityLayer(node, _inheritedOpacity);
-		MarkOwnedMaterial(node, textMaterial);
 
 		node.SetMeta("text_lines", lines);
 		TextGlyphsBuilt += mesh.SurfaceGetArrayLen(0) / 4;
@@ -819,57 +820,50 @@ public sealed class Engine_UiSceneBuilder
 			Layers = _inheritedOpacity > 0.001f ? 1u : 0u,
 		};
 
-		// One shader for every quad, as the guest has: a single `guiquad` with a `g_DetailMapped`
-		// branch. See ui_quad.gdshader for the contract.
-		var mat = new ShaderMaterial { Shader = QuadShader };
-
-		// The accumulated alpha: BuildNode has already folded n.Opacity into _inheritedOpacity.
-		mat.SetShaderParameter(OpacityName, _inheritedOpacity);
-		mat.SetShaderParameter("quad_base_size", QuadBaseSize);
-		mat.SetShaderParameter(DiffuseTexName, FallbackWhiteTexture);
-		mat.SetShaderParameter(DetailTexName, FallbackWhiteTexture);
-		mat.SetShaderParameter(KeycapTexName, FallbackWhiteTexture);
-		mat.SetShaderParameter(HasDiffuseName, false);
-		mat.SetShaderParameter(DetailMappedName, false);
-		mat.SetShaderParameter(HasKeycapName, false);
-
-		// Colour and WEIGHT kept apart: the weight is 0 on most records, so most quads are untinted.
-		mat.SetShaderParameter(TintRgbName, new Vector3(q.R, q.G, q.B));
-		mat.SetShaderParameter(TintAmountName, q.TintAmount);
-
 		// The atlas rectangle rides on the material rather than custom mesh UVs, so
-		// every quad can share one QuadMesh.
-		mat.SetShaderParameter(Uv1ScaleName, new Vector2(q.UMax - q.UMin, q.VMax - q.VMin));
-		mat.SetShaderParameter(Uv1OffsetName, new Vector2(q.UMin, q.VMin));
+		// every quad can share one QuadMesh. Colour and WEIGHT are kept apart: the weight is 0 on
+		// most records, so most quads are untinted. The opacity is the accumulated alpha: BuildNode
+		// has already folded n.Opacity into _inheritedOpacity.
+		var look = new QuadLook
+		{
+			Opacity = _inheritedOpacity,
+			Tint = new Vector3(q.R, q.G, q.B),
+			TintAmount = q.TintAmount,
+			UvOffset = new Vector2(q.UMin, q.VMin),
+			UvScale = new Vector2(q.UMax - q.UMin, q.VMax - q.VMin),
+			Clip = ClipFor(n),
+		};
 
 		// A controller button cut from a shared atlas — an `abyx` prompt, the menu cursor's select
 		// orb — carries the glyph it shows off the shipped art: keycap, style, pack or remap.
 		if (Engine_UiKeyGlyphs.AtlasButton(q.TexturePath, n, q.UMin, q.VMax) is { } button &&
 			Engine_UiKeyGlyphs.KeycapFor(button) is { } keycapTex)
 		{
-			mat.SetShaderParameter(KeycapTexName, keycapTex);
-			mat.SetShaderParameter(HasKeycapName, true);
-			if (Engine_UiKeyGlyphs.SurfacePlayer == 2)
-			{
-				mat.SetShaderParameter(Engine_UiKeyGlyphs.PlayerTwoParameter, true);
-			}
+			look = look with { Keycap = keycapTex, PlayerTwo = Engine_UiKeyGlyphs.SurfacePlayer == 2 };
 		}
 		else if (Engine_UiKeyGlyphs.OrbFor(q.TexturePath, q.UMin, q.UMax, q.VMin, q.VMax) is { } orb)
 		{
-			mat.SetShaderParameter(KeycapTexName, orb);
-			mat.SetShaderParameter(HasKeycapName, true);
+			look = look with { Keycap = orb };
 		}
 
-		ApplyDetailMap(mat, q, n);
-		ApplyClip(mat, n);
+		if (DetailFor(q) is { } detail)
+		{
+			// Deterministic where the guest is random (`sub_8286F830` uses two
+			// LHMath_GFFloatRandom(1.0)); hashing the ordinal keeps a rebuild pixel-identical.
+			uint h = (uint)n.Ordinal * 2654435761u;
+			look = look with
+			{
+				Detail = detail,
+				DetailOrigin = new Vector2((h & 0xFFFF) / 65535f, ((h >> 16) & 0xFFFF) / 65535f),
+			};
+			++DetailQuads;
+		}
 
 		if (q.TexturePath.Length > 0)
 		{
 			Texture2D? tex = TextureResolver?.Invoke(q.TexturePath);
 			if (tex is not null)
 			{
-				mat.SetShaderParameter(DiffuseTexName, tex);
-				mat.SetShaderParameter(HasDiffuseName, true);
 				TexturesResolved++;
 
 				// Inset half a texel off every edge. Frame art is CELLS of a shared atlas
@@ -893,8 +887,12 @@ public sealed class Engine_UiSceneBuilder
 				(float uOffset, float uScale) = InsetAxis(q.UMin, q.UMax, du);
 				(float vOffset, float vScale) = InsetAxis(q.VMin, q.VMax, dv);
 
-				mat.SetShaderParameter(Uv1OffsetName, new Vector2(uOffset, vOffset));
-				mat.SetShaderParameter(Uv1ScaleName, new Vector2(uScale, vScale));
+				look = look with
+				{
+					Diffuse = tex,
+					UvOffset = new Vector2(uOffset, vOffset),
+					UvScale = new Vector2(uScale, vScale),
+				};
 			}
 			mesh.SetMeta("texture_path", q.TexturePath);
 		}
@@ -902,9 +900,132 @@ public sealed class Engine_UiSceneBuilder
 		if (q.IsDegenerate)
 			mesh.SetMeta("degenerate_uv", true);
 
-		mesh.MaterialOverride = mat;
-		MarkOwnedMaterial(mesh, mat);
+		Paint(mesh, _quadMaterials, look, QuadMaterialFor);
 		return mesh;
+	}
+
+	/// <summary>Everything a built quad's material states: quads of equal looks draw identically.</summary>
+	private readonly record struct QuadLook
+	{
+		public float Opacity { get; init; }
+		public Vector3 Tint { get; init; }
+		public float TintAmount { get; init; }
+		public Vector2 UvOffset { get; init; }
+		public Vector2 UvScale { get; init; }
+		public Texture2D? Diffuse { get; init; }
+		public Texture2D? Keycap { get; init; }
+		public bool PlayerTwo { get; init; }
+		public Texture2D? Detail { get; init; }
+		public Vector2 DetailOrigin { get; init; }
+		public Vector4? Clip { get; init; }
+	}
+
+	/// <summary>Everything a built label's material states.</summary>
+	private readonly record struct TextLook(Color Colour, Texture2D? Atlas, Vector4? Clip);
+
+	/// <summary>Everything a built label's glyphs are laid out from; the size picks the font and its scale.</summary>
+	private readonly record struct TextLayout(string Display, int Size, int HorzAlign, int VertAlign, int WrapMode,
+		float BoxWidth, int Truncate, int Style);
+
+	private readonly Dictionary<TextLayout, Engine_UiTextMesh.Built> _textLayouts = new();
+	private readonly Dictionary<QuadLook, ShaderMaterial> _quadMaterials = new();
+	private readonly Dictionary<TextLook, ShaderMaterial> _textMaterials = new();
+
+	/// <summary>
+	/// A label's glyph mesh. Equal labels of a pattern book share one, as its materials do
+	/// (<see cref="Paint"/>): a mesh is three such buffers, and new text replaces it, never edits it.
+	/// </summary>
+	private Engine_UiTextMesh.Built LayOut(UiText text, UiFont font, float scale)
+	{
+		if (!KeepInactiveForCatalogue)
+		{
+			return Engine_UiTextMesh.Build(text, font.Font, scale);
+		}
+
+		var layout = new TextLayout(text.Display, text.Size, text.HorzAlign, text.VertAlign, text.WrapMode,
+			text.BoxWidth, text.Truncate, text.Style);
+		if (!_textLayouts.TryGetValue(layout, out Engine_UiTextMesh.Built built))
+		{
+			built = Engine_UiTextMesh.Build(text, font.Font, scale);
+			_textLayouts[layout] = built;
+		}
+
+		return built;
+	}
+
+	/// <summary>
+	/// Gives a built mesh its material. In a pattern book, elements of equal looks take the SAME one:
+	/// a book is never drawn, and on Direct3D 12 every material holds a 64 KB buffer of its own, so the
+	/// thousand quads of one menu page cost 65 MB of video memory for some 250 looks. A shared one
+	/// belongs to no mesh, so the first write through <see cref="EnsureOwnedMaterial"/> takes a copy.
+	/// </summary>
+	private void Paint<TLook>(MeshInstance3D mesh, Dictionary<TLook, ShaderMaterial> shared, TLook look,
+		Func<TLook, ShaderMaterial> make) where TLook : struct
+	{
+		if (!KeepInactiveForCatalogue)
+		{
+			ShaderMaterial own = make(look);
+			mesh.MaterialOverride = own;
+			MarkOwnedMaterial(mesh, own);
+			return;
+		}
+
+		if (!shared.TryGetValue(look, out ShaderMaterial? material))
+		{
+			material = make(look);
+			OwnedMaterialMeshes.AddOrUpdate(material, SharedByBook);
+			shared[look] = material;
+		}
+
+		mesh.MaterialOverride = material;
+	}
+
+	/// <summary>
+	/// One shader for every quad, as the guest has: a single `guiquad` with a `g_DetailMapped`
+	/// branch. See ui_quad.gdshader for the contract.
+	/// </summary>
+	private static ShaderMaterial QuadMaterialFor(QuadLook look)
+	{
+		var mat = new ShaderMaterial { Shader = QuadShader };
+		mat.SetShaderParameter(OpacityName, look.Opacity);
+		mat.SetShaderParameter("quad_base_size", QuadBaseSize);
+		mat.SetShaderParameter(DiffuseTexName, look.Diffuse ?? FallbackWhiteTexture);
+		mat.SetShaderParameter(DetailTexName, look.Detail ?? FallbackWhiteTexture);
+		mat.SetShaderParameter(KeycapTexName, look.Keycap ?? FallbackWhiteTexture);
+		mat.SetShaderParameter(HasDiffuseName, look.Diffuse is not null);
+		mat.SetShaderParameter(DetailMappedName, look.Detail is not null);
+		mat.SetShaderParameter(HasKeycapName, look.Keycap is not null);
+		mat.SetShaderParameter(TintRgbName, look.Tint);
+		mat.SetShaderParameter(TintAmountName, look.TintAmount);
+		mat.SetShaderParameter(Uv1ScaleName, look.UvScale);
+		mat.SetShaderParameter(Uv1OffsetName, look.UvOffset);
+		if (look.PlayerTwo)
+		{
+			mat.SetShaderParameter(Engine_UiKeyGlyphs.PlayerTwoParameter, true);
+		}
+
+		if (look.Detail is not null)
+		{
+			mat.SetShaderParameter("detail_origin", look.DetailOrigin);
+		}
+
+		if (look.Clip is { } clip)
+		{
+			mat.SetShaderParameter(ClipRectName, clip);
+		}
+
+		return mat;
+	}
+
+	private static ShaderMaterial TextMaterialFor(TextLook look)
+	{
+		ShaderMaterial mat = TextMaterial(look.Colour, look.Atlas);
+		if (look.Clip is { } clip)
+		{
+			mat.SetShaderParameter(ClipRectName, clip);
+		}
+
+		return mat;
 	}
 
 	/// <summary>
@@ -920,10 +1041,13 @@ public sealed class Engine_UiSceneBuilder
 	private static ShaderMaterial? LabelMaterial(MeshInstance3D mesh) =>
 		mesh.MaterialOverride is ShaderMaterial m && m.Shader == TextShader ? m : null;
 
-	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ShaderMaterial, MeshInstance3D> OwnedMaterialMeshes = new();
+	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ShaderMaterial, object> OwnedMaterialMeshes = new();
+
+	/// <summary>The owner of a material several elements of one pattern book share: no mesh.</summary>
+	private static readonly object SharedByBook = new();
 
 	internal static bool IsOwnedMaterial(MeshInstance3D mesh, ShaderMaterial material) =>
-		!OwnedMaterialMeshes.TryGetValue(material, out MeshInstance3D? owner) || ReferenceEquals(owner, mesh);
+		!OwnedMaterialMeshes.TryGetValue(material, out object? owner) || ReferenceEquals(owner, mesh);
 
 	internal static void MarkOwnedMaterial(MeshInstance3D mesh, ShaderMaterial material) =>
 		OwnedMaterialMeshes.AddOrUpdate(material, mesh);
@@ -934,7 +1058,7 @@ public sealed class Engine_UiSceneBuilder
 	/// </summary>
 	internal static ShaderMaterial PrivateMaterial(MeshInstance3D mesh, ShaderMaterial material)
 	{
-		if (OwnedMaterialMeshes.TryGetValue(material, out MeshInstance3D? owner) && ReferenceEquals(owner, mesh))
+		if (OwnedMaterialMeshes.TryGetValue(material, out object? owner) && ReferenceEquals(owner, mesh))
 		{
 			return material;
 		}
@@ -957,7 +1081,7 @@ public sealed class Engine_UiSceneBuilder
 			return null;
 		}
 
-		if (!OwnedMaterialMeshes.TryGetValue(shared, out MeshInstance3D? owner))
+		if (!OwnedMaterialMeshes.TryGetValue(shared, out object? owner))
 		{
 			MarkOwnedMaterial(mesh, shared);
 			return shared;
@@ -1132,17 +1256,17 @@ public sealed class Engine_UiSceneBuilder
 	}
 
 	/// <summary>
-	/// Points a quad's material at its detail map, when the record asks for one — the rule, the
+	/// A quad's detail map, when the record asks for one — the rule, the
 	/// same on both titles, is <see cref="Engine_UiDetailMaps"/>. That branch's write of
 	/// `buttondetailmap`'s hash to `+0x20C` is a dead store overwritten by the theme pick, so the
-	/// slot alone chooses the texture.
+	/// slot alone chooses the texture. Null when it asks for none or the map is missing: without one
+	/// the primary's RGB stands, which for these quads is flat magenta.
 	/// </summary>
-	private void ApplyDetailMap(ShaderMaterial mat, UiQuad q, UiNode n)
+	private Texture2D? DetailFor(UiQuad q)
 	{
 		if (!Engine_UiDetailMaps.Asks(q.Source.DetailMapMode))
 		{
-			mat.SetShaderParameter(DetailMappedName, false);
-			return;
+			return null;
 		}
 
 		string path = Engine_UiDetailMaps.PathFor(q.Source.SecondaryTexture);
@@ -1154,22 +1278,10 @@ public sealed class Engine_UiSceneBuilder
 
 		if (detail is null)
 		{
-			// Without one the primary's RGB stands, which for these quads is flat magenta.
-			mat.SetShaderParameter(DetailMappedName, false);
 			++DetailMapsMissing;
-			return;
 		}
 
-		mat.SetShaderParameter(DetailMappedName, true);
-		mat.SetShaderParameter(DetailTexName, detail);
-
-		// Deterministic where the guest is random (`sub_8286F830` uses two
-		// LHMath_GFFloatRandom(1.0)); hashing the ordinal keeps a rebuild pixel-identical.
-		uint h = (uint)n.Ordinal * 2654435761u;
-		mat.SetShaderParameter("detail_origin", new Vector2(
-			(h & 0xFFFF) / 65535f, ((h >> 16) & 0xFFFF) / 65535f));
-
-		++DetailQuads;
+		return detail;
 	}
 
 	private Engine_UiScreen? _screen;
@@ -1181,22 +1293,22 @@ public sealed class Engine_UiSceneBuilder
 	public int MasksSkipped;
 
 	/// <summary>
-	/// Clips a quad to its mask's rect. The binding is by NAME, not hierarchy, so this reads
+	/// The rect an element is clipped to, its mask's, or null without one. The binding is by NAME, not hierarchy, so this reads
 	/// <see cref="Engine_UiScreen.MaskByOrdinal"/> rather than walking the tree. The region is
 	/// the mask's own quad, `position ± 50·scale`; its texture plays no part.
 	/// </summary>
-	private void ApplyClip(ShaderMaterial mat, UiNode n)
+	private Vector4? ClipFor(UiNode n)
 	{
 		if (_screen is not { } screen || n.Ordinal < 0 ||
 			n.Ordinal >= screen.MaskByOrdinal.Length)
 		{
-			return;
+			return null;
 		}
 
 		int mask = screen.MaskByOrdinal[n.Ordinal];
 		if (mask < 0 || mask >= screen.Nodes.Length)
 		{
-			return;
+			return null;
 		}
 
 		// Centre and half-extent, from the slide-resolved values BuildTransform uses.
@@ -1214,10 +1326,8 @@ public sealed class Engine_UiSceneBuilder
 			halfH *= Mathf.Abs(up.ScaleY);
 		}
 
-		mat.SetShaderParameter(ClipRectName,
-			new Vector4(cx - halfW, cy - halfH, cx + halfW, cy + halfH));
-
 		++MasksApplied;
+		return new Vector4(cx - halfW, cy - halfH, cx + halfW, cy + halfH);
 	}
 
 	private readonly Dictionary<string, Texture2D?> _detailMaps = new();
