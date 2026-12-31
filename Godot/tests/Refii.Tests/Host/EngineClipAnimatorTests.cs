@@ -617,6 +617,35 @@ public class EngineClipAnimatorTests
     }
 
     [TestCase]
+    public void TestClipsThatOmitABoneCountAsRestWithinOneRecord()
+    {
+        // The hero's idle is a tree of poses. Bone 0 is keyed by one leaf of weight 0.15 (a sheath
+        // dummy), bone 1 by every leaf, bone 2 by none.
+        Quaternion restRot = Quaternion.FromEuler(new Vector3(0.2f, 0f, 0f)).Normalized();
+        Quaternion keyedRot = (restRot * new Quaternion(Vector3.Up, Mathf.DegToRad(16f))).Normalized();
+        var restPos = new Vector3(0f, 0.1f, 0f);
+        var keyedPos = new Vector3(0f, 0.1f, 0.2f);
+        Quaternion[] rotation = { keyedRot, keyedRot, Quaternion.Identity };
+        float[] rotationWeight = { 0.15f, 1f, 0f };
+        Vector3[] position = { keyedPos * 0.15f, keyedPos, Vector3.Zero };
+        float[] positionWeight = { 0.15f, 1f, 0f };
+        Vector3[] scale = { new Vector3(3f, 3f, 3f) * 0.15f, new Vector3(3f, 3f, 3f), Vector3.Zero };
+        float[] scaleWeight = { 0.15f, 1f, 0f };
+
+        Engine_ClipAnimator.AccumulateOmittedAsRest(
+            1f, 3, rotation, rotationWeight, new[] { restRot, restRot, restRot },
+            position, positionWeight, new[] { restPos, restPos, restPos }, scale, scaleWeight);
+
+        AssertThat(Mathf.RadToDeg(restRot.AngleTo(rotation[0]))).IsEqualApprox(2.4f, 0.05f);
+        AssertThat((position[0] / positionWeight[0]).IsEqualApprox(restPos.Lerp(keyedPos, 0.15f))).IsTrue();
+        AssertThat((scale[0] / scaleWeight[0]).IsEqualApprox(new Vector3(1.3f, 1.3f, 1.3f))).IsTrue();
+        AssertThat(rotation[1].IsEqualApprox(keyedRot)).IsTrue();
+        AssertThat((position[1] / positionWeight[1]).IsEqualApprox(keyedPos)).IsTrue();
+        AssertThat(rotationWeight[2]).IsEqual(0f);
+        AssertThat(positionWeight[2]).IsEqual(0f);
+    }
+
+    [TestCase]
     public void TestNextEmptySkipFramesNeverBlindsCharacterRigs()
     {
         // Character rigs keep polling GetEntityAnimState on every guest tick regardless of empty streak.
