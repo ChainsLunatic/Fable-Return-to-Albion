@@ -8,7 +8,7 @@
 
 [![Discord](https://img.shields.io/discord/1375490057905111151?color=7289da&label=Discord&logo=discord&logoColor=white)](https://discord.gg/8UFM6p7UdR)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android%20ARM64-blue.svg)](#cross-platform-matrix)
-[![Engine](https://img.shields.io/badge/Engine-Godot%204.7.1%20.NET-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
+[![Engine](https://img.shields.io/badge/Engine-Godot%204.7.2%20.NET-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org)
 [![C++](https://img.shields.io/badge/C%2B%2B-23-00599C?logo=cplusplus&logoColor=white)](#prerequisites)
 [![.NET](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet&logoColor=white)](#prerequisites)
 [![Rust](https://img.shields.io/badge/RexNet-Rust%201.88%2B-dea584?logo=rust&logoColor=white)](#prerequisites)
@@ -44,7 +44,7 @@
 
 This is **not an emulator**. The original Xbox 360 PowerPC game code is decompiled and statically recompiled into native machine instructions via the [ReXGlue](https://github.com/rexglue/rexglue-sdk) recompiler SDK. The underlying simulation—quests, character progression, AI behaviour trees, physics, and world state—executes natively at hardware speed with cycle-accurate logic. 
 
-Everything surrounding the simulation is built completely anew inside **Godot 4.7.1 (.NET)**:
+Everything surrounding the simulation is built completely anew inside **Godot 4.7.2 (.NET)**:
 - High-fidelity scene-referred HDR rendering pipeline with custom shaders.
 - Decoupled framerate supporting high-refresh monitors.
 - Native support for Ultrawide (21:9) and Super Ultrawide (32:9) monitors.
@@ -68,7 +68,7 @@ flowchart LR
     subgraph Runtime ["Native Execution Closure"]
         NativeLib["librefii_generated (.dll / .so)"]
         RexNet["RexNet Multiplayer Module"]
-        Godot["Godot 4.7.1 .NET Engine"]
+        Godot["Godot 4.7.2 .NET Engine"]
     end
 
     subgraph Output ["Experience"]
@@ -184,7 +184,7 @@ The game code is compiled on your own machine from your own game files on every 
 | **Git** | `2.30+` | Source control and recursive submodules |
 
 > [!NOTE]
-> All other tools—including the pinned **Godot 4.7.1 (.NET)** engine binary, export templates, and the **Zig 0.16** toolchain—are automatically fetched, checksummed, and cached into `tools/` upon first run.
+> All other tools—including the pinned **Godot 4.7.2 (.NET)** engine binary, export templates, and the **Zig 0.16** toolchain—are automatically fetched, checksummed, and cached into `tools/` upon first run.
 
 ### 1. Clone the Repository
 

@@ -39,7 +39,7 @@ if(NOT GODOT OR NOT EXISTS "${GODOT}")
         "Godot binary not found at '${GODOT}'.\n"
         "Leave REFII_GODOT_EXECUTABLE unset to fetch the pinned one (see "
         "cmake/refii_fetch_godot.cmake), or set it:\n"
-        "  cmake -B <build> -DREFII_GODOT_EXECUTABLE=/path/to/Godot_v4.7.1-stable_mono_linux.x86_64\n"
+        "  cmake -B <build> -DREFII_GODOT_EXECUTABLE=/path/to/Godot_v4.7.2-stable_mono_linux.x86_64\n"
         "It must be the MONO/.NET build - the standard build cannot export a C# project.")
 endif()
 

@@ -14,7 +14,7 @@
 // blocks; an empty ring is written as silence and counted.
 //
 // Written against the raw C interface rather than godot-cpp: godot-cpp has no 4.7 line while
-// this project runs 4.7.1, and the surface needed is one class pair with three virtuals.
+// this project runs 4.7.2, and the surface needed is one class pair with three virtuals.
 
 #include "host_abi.h"
 

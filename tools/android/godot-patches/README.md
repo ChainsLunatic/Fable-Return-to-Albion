@@ -1,18 +1,17 @@
-# Godot 4.7.1 patches for the Android templates
+# Godot 4.7.2 patches for the Android templates
 
 The Android export uses Godot templates built with these patches. The desktop runs the official
 editor and binaries and is not affected.
 
 Most of them exist for Godot's separate render thread (`rendering/driver/threads/thread_model = 2`),
 which lets the main thread run the next frame while the last one draws: about 20% more frames on
-a GPU-bound Galaxy S10e. Stock 4.7.1 is not safe with it on Android. Four fix races in the C#
+a GPU-bound Galaxy S10e. Stock 4.7.2 is not safe with it on Android. Four fix races in the C#
 bindings that the render thread and a compacting GC expose; they are not Android-specific, only
 much rarer on the desktop.
 
 | Patch | Bug and fix | Upstream |
 |---|---|---|
 | `0001-android-resize-syncs-render-thread.diff` | `GodotLib_resize` calls `reset_window()` on the main thread while the render thread may still be drawing into the swapchain it frees, which crashes (SIGTRAP on `VkThread`) on resume. The resize now syncs the render thread first. | Not fixed or reported. |
-| `0002-shader-parameter-list-sync.diff` | `instance_geometry_get_shader_parameter_list` and `canvas_item_get_instance_shader_parameter_list` are queued commands that write through a list on the caller's stack after it is gone; `Node.Duplicate()` of a 3D node reaches them. Both are made synchronous. | Fixed in 4.7.2 (godotengine/godot#120858): drop on upgrade. |
 | `0003-swappy-interval-keeps-max-fps.diff` | Every swapchain rebuild (startup, a vsync change, resume, rotation) resets Swappy's swap interval, so `max_fps` stops pacing the display after the first rebuild and frame times alternate. The rebuild now keeps the cap's interval. | Not fixed or reported. |
 | `0004-csharp-destroy-off-managed-heap.diff` | GodotSharp destroys `StringName`, `NodePath`, `Array`, `Dictionary` and `Variant` values through a pointer into the unpinned managed wrapper, and the destructors read it again after the refcount drop; a compacting GC in between makes them read another object. The value is now copied to native storage first. | Not reported. |
 | `0005-csharp-binding-replacement-locked.diff` | Replacing a collected object's C# wrapper skips the binding lock (upstream's own "Possible data race?" TODO), so two threads loading the same cached resource make two wrappers and trip `CRASH_COND(!is_released())`. The replacement and the finalizer's release now take the lock. | Not reported. |
@@ -28,14 +27,14 @@ much rarer on the desktop.
 | `0015-mobile-front-to-back-near-bands.diff` | On top of 0012: `rendering/renderer/opaque_front_to_back_reach_mobile` (metres, default 0 = all) leaves everything past it in the stock order, for fewer pipeline and material binds. Set from `android_opaque_front_to_back_reach`. | Not sent; a game-specific switch. |
 | `0016-mobile-depth-not-stored.diff` | Mobile writes its 3D depth buffer back to memory after every pass though the next frame clears it. `rendering/renderer/depth_not_stored_mobile` (default off) marks it discardable when nothing later in the frame reads it. Set from `android_depth_not_stored`. | A gated redo of part of godotengine/godot#113781. |
 | `0017-mobile-cutout-depth-prepass.diff` | Mobile has no depth pre-pass, and on an Adreno 640 a cut-out's depth test runs after its shader, so every layer of a hedge is shaded. `rendering/renderer/cutout_depth_prepass_mobile` (default off) draws cut-out surfaces depth-only first, then shades them with an equal-or-closer depth test. Same picture. Set from `android_cutout_depth_prepass`. | Not sent; a game-specific switch. |
-| `0018-hdr-scrgb-wide-gamut.diff` | Desktop HDR linear scRGB output (`COLOR_SPACE_REC709_LINEAR` in `blit.glsl`, Godot 4.7.1 & 4.8) hard-clamps negative RGB channels at `0.0`, confining chromaticities to SDR Rec.709. Widening the lower clamp to `-data.output_max_value` allows true Display-P3 / Rec.2020 colors to reach `DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709`. | Tracked under godot-proposals#12783 / #13750. |
+| `0018-hdr-scrgb-wide-gamut.diff` | Desktop HDR linear scRGB output (`COLOR_SPACE_REC709_LINEAR` in `blit.glsl`, Godot 4.7.2 & 4.8) hard-clamps negative RGB channels at `0.0`, confining chromaticities to SDR Rec.709. Widening the lower clamp to `-data.output_max_value` allows true Display-P3 / Rec.2020 colors to reach `DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709`. | Tracked under godot-proposals#12783 / #13750. |
 
 ## Building
 
 ```
 tools/android/godot-patches/build-templates.py \
-  --godot-source <godot 4.7.1-stable checkout> \
-  --official-templates <official 4.7.1 .NET templates> \
+  --godot-source <godot 4.7.2-stable checkout> \
+  --official-templates <official 4.7.2 .NET templates> \
   --out <patched templates>
 ```
 

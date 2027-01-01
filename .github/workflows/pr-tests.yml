@@ -16,9 +16,9 @@ permissions:
   contents: read
 
 env:
-  GODOT_VERSION: 4.7.1-stable
-  GODOT_ARCHIVE: Godot_v4.7.1-stable_mono_linux_x86_64.zip
-  GODOT_SHA256: 6ca7ff0459f1b806900be683c1b0837c607a9c16834c530dc68c81b9fc3ae1f6
+  GODOT_VERSION: 4.7.2-stable
+  GODOT_ARCHIVE: Godot_v4.7.2-stable_mono_linux_x86_64.zip
+  GODOT_SHA256: 129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247
   REFII_NO_SHARED_COMPILATION: '1'
 
 jobs:

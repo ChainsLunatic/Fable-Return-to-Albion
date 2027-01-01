@@ -494,8 +494,8 @@ def configure_launch_arguments(data: bytes, rendering_method: str, gpu_profile: 
 def install_template(templates: Path, project: Path, editor: Path) -> str:
     """Install matching official templates into isolated project/editor roots."""
     version = (templates / "version.txt").read_text(encoding="utf-8").strip()
-    if version != "4.7.1.stable.mono":
-        raise ValueError("Expected official Godot 4.7.1 .NET templates")
+    if version != "4.7.2.stable.mono":
+        raise ValueError("Expected official Godot 4.7.2 .NET templates")
     template_root = editor.parent / "editor_data/export_templates" / version
     template_root.mkdir(parents=True)
     for name in ("android_debug.apk", "android_release.apk", "android_source.zip", "version.txt"):
@@ -685,8 +685,8 @@ def main() -> int:
         project / "refii-launcher.csproj", "--configuration", "Debug",
         "-p:REFII_NO_TESTS=1", "-p:UseSharedCompilation=false"], project)
     run("godot-version", [editor, "--version"])
-    if "4.7.1.stable.mono" not in (output / "godot-version.log").read_text(encoding="utf-8"):
-        raise ValueError("Require matching Godot 4.7.1 .NET editor")
+    if "4.7.2.stable.mono" not in (output / "godot-version.log").read_text(encoding="utf-8"):
+        raise ValueError("Require matching Godot 4.7.2 .NET editor")
     base = output / "refii-base.apk"
     try:
         run("godot-export", [editor, "--headless", "--path", project, "--export-debug", "Android ARM64", base], project)

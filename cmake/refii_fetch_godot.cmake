@@ -31,9 +31,9 @@
 
 cmake_minimum_required(VERSION 3.24)
 
-set(REFII_GODOT_VERSION "4.7.1-stable")
+set(REFII_GODOT_VERSION "4.7.2-stable")
 
-# The .NET build, because Godot/refii-launcher.csproj is C# against Godot.NET.Sdk/4.7.1 and
+# The .NET build, because Godot/refii-launcher.csproj is C# against Godot.NET.Sdk/4.7.2 and
 # project.godot lists "C#" in its features. The non-.NET editor cannot export this project.
 set(REFII_GODOT_FLAVOUR "mono")
 
@@ -41,7 +41,7 @@ set(REFII_GODOT_FLAVOUR "mono")
 # than assembled from the version string. It is NOT derivable by concatenation -- the flavour
 # suffix and the release status are both in it -- and getting it wrong produces "no export
 # template found" at the end of a long build instead of at configure time.
-set(REFII_GODOT_TEMPLATE_DIR "4.7.1.stable.mono")
+set(REFII_GODOT_TEMPLATE_DIR "4.7.2.stable.mono")
 
 set(_REFII_GODOT_BASE_URL
     "https://github.com/godotengine/godot/releases/download/${REFII_GODOT_VERSION}")
@@ -57,20 +57,20 @@ set(_REFII_GODOT_BASE_URL
 function(_refii_godot_editor_spec platform arch out_file out_sha)
     if(platform STREQUAL "windows" AND arch STREQUAL "x86_64")
         set(_f "Godot_v${REFII_GODOT_VERSION}_${REFII_GODOT_FLAVOUR}_win64.zip")
-        set(_s "764a089809fb1a6f745686ce9f6d3ca83adce8fb60fb9a4e2324b63baaebaa45")
+        set(_s "a2a48473a7414c5f19fab690518caebb738c09ef9601f6bd2388676a7f53b3c0")
     elseif(platform STREQUAL "windows" AND arch STREQUAL "arm64")
         set(_f "Godot_v${REFII_GODOT_VERSION}_${REFII_GODOT_FLAVOUR}_windows_arm64.zip")
-        set(_s "b6095e7866181157a32c5af12a6a5e516b26752ce344ae9da882c8eec49a3277")
+        set(_s "8c02d8c5cb459535ef2595f52ff3feb99744c7efff79d7c09855c267bbe91979")
     elseif(platform STREQUAL "linux" AND arch STREQUAL "x86_64")
         set(_f "Godot_v${REFII_GODOT_VERSION}_${REFII_GODOT_FLAVOUR}_linux_x86_64.zip")
-        set(_s "6ca7ff0459f1b806900be683c1b0837c607a9c16834c530dc68c81b9fc3ae1f6")
+        set(_s "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247")
     elseif(platform STREQUAL "linux" AND arch STREQUAL "arm64")
         set(_f "Godot_v${REFII_GODOT_VERSION}_${REFII_GODOT_FLAVOUR}_linux_arm64.zip")
-        set(_s "8350cee2b8c4af1739eca3b31dc8885d86158d514de76c0152f03ffbd58e25ce")
+        set(_s "0dc8ad63feacc6c19d7cb5c89ae828085b0ac3fa8039bc816a08a0537744e523")
     elseif(platform STREQUAL "macos" AND arch STREQUAL "arm64")
         # Godot ships the macOS editor universal only; it runs natively on Apple Silicon.
         set(_f "Godot_v${REFII_GODOT_VERSION}_${REFII_GODOT_FLAVOUR}_macos.universal.zip")
-        set(_s "92cac516baa8ddc7756eeaa38a6d007778a968bfbf188db7c5d6e6ec21c5d52c")
+        set(_s "8af3977b60d2c59802f7c8ff1914b3ca02a5e294f7381fc1104ee777e33cbbd8")
     else()
         message(FATAL_ERROR
             "No pinned Godot editor for host ${platform}-${arch}. Add one to "
@@ -88,7 +88,7 @@ function(_refii_godot_templates_spec out_file out_sha)
         "Godot_v${REFII_GODOT_VERSION}_${REFII_GODOT_FLAVOUR}_export_templates.tpz"
         PARENT_SCOPE)
     set(${out_sha}
-        "ef9a708be51ecd974cd7dccdcafd7a1870da3d3e1c24c072bdbb9818c7a7db63"
+        "92f8681e349ef1f90891b792da95e3b2b0bd1ed610b78018c58feb2d87e15a9d"
         PARENT_SCOPE)
 endfunction()
 

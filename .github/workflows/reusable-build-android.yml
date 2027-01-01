@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 env:
-  GODOT_VERSION: 4.7.1
+  GODOT_VERSION: 4.7.2
   NDK_RUNTIME: 28.2.13676358
   NDK_TEMPLATES: 29.0.14206865
   LLVM_PIN: 97a699bf4812a18fb657c2779f5296a4ab2694d2
@@ -76,7 +76,7 @@ jobs:
           # Only the Android files: build-templates.py copies every file of the folder it is given.
           curl -fsSLo "$work/templates.tpz" \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_mono_export_templates.tpz"
-          echo "ef9a708be51ecd974cd7dccdcafd7a1870da3d3e1c24c072bdbb9818c7a7db63  $work/templates.tpz" | sha256sum -c
+          echo "92f8681e349ef1f90891b792da95e3b2b0bd1ed610b78018c58feb2d87e15a9d  $work/templates.tpz" | sha256sum -c
           unzip -q -j "$work/templates.tpz" templates/android_debug.apk templates/android_release.apk \
             templates/android_source.zip templates/version.txt -d "$work/official"
           rm "$work/templates.tpz"
@@ -232,7 +232,7 @@ jobs:
           set -euo pipefail
           curl -fsSLo "$RUNNER_TEMP/godot.zip" \
             "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_mono_linux_x86_64.zip"
-          echo "6ca7ff0459f1b806900be683c1b0837c607a9c16834c530dc68c81b9fc3ae1f6  $RUNNER_TEMP/godot.zip" | sha256sum -c
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot.zip" | sha256sum -c
           unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
           rm "$RUNNER_TEMP/godot.zip"
 

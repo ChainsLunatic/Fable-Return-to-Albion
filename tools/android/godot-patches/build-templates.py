@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build Android export templates from Godot 4.7.1-stable with this folder's patches.
+"""Build Android export templates from Godot 4.7.2-stable with this folder's patches.
 
     build-templates.py --godot-source DIR --official-templates DIR --out DIR [--jobs N]
 
---godot-source is a Godot 4.7.1-stable source tree (a git checkout of the tag, with the Swappy
+--godot-source is a Godot 4.7.2-stable source tree (a git checkout of the tag, with the Swappy
 frame-pacing libraries installed: misc/scripts/install_swappy_android.py). The patches here are
 applied to it in name order; a tree that already carries them is left as it is. --official-templates
-is the official 4.7.1 .NET export templates folder (android_debug.apk, android_release.apk,
+is the official 4.7.2 .NET export templates folder (android_debug.apk, android_release.apk,
 android_source.zip, version.txt). --out receives a copy of it whose android_source.zip carries the
 patched arm64 libgodot_android.so in libs/debug/godot-lib.template_debug.aar; everything else stays
 the official files. tools/android/export-apk.py exports with --export-debug, so the debug library
@@ -56,8 +56,8 @@ def build(source: Path, scons: str, jobs: int) -> Path:
 def wrap(lib: Path, official: Path, out: Path) -> None:
     """A copy of the official templates with the debug aar's arm64 library replaced."""
     version = (official / "version.txt").read_text(encoding="utf-8").strip()
-    if version != "4.7.1.stable.mono":
-        raise SystemExit(f"expected the official 4.7.1 .NET templates, found {version}")
+    if version != "4.7.2.stable.mono":
+        raise SystemExit(f"expected the official 4.7.2 .NET templates, found {version}")
     out.mkdir(parents=True, exist_ok=True)
     for name in os.listdir(official):
         if name != "android_source.zip":

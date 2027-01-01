@@ -10128,7 +10128,7 @@ DEALINGS IN THE SOFTWARE.
 
 
 ====================================================================================================
-3. GODOT ENGINE (4.7.1.stable.mono.official.a13da4feb) <https://godotengine.org> -- MIT
+3. GODOT ENGINE (4.7.2.stable.mono.official.ed1daf0bf) <https://godotengine.org> -- MIT
 ====================================================================================================
 
 Godot Engine and the components it contains, as reported by the engine.

@@ -37,7 +37,7 @@ co-op work, with the gaps listed at the end.
   unified 5-tier `graphics_preset` (`Ultra Low`, `Low`, `Balanced`, `High`, `Ultra`, plus
   `Custom`) in `Godot/src/launcher/settings/GraphicsPresets.cs` is shared across desktop and
   mobile builds and adapts to renderer and touch capabilities (`SettingMetadata.ActiveCapabilities`).
-- **Godot.** The desktop keeps the official 4.7.1 editor and binaries. The Android
+- **Godot.** The desktop keeps the official 4.7.2 editor and binaries. The Android
   templates carry seventeen engine patches (`tools/android/godot-patches/README.md`); the four
   C# binding races they fix (0004, 0005, 0007, 0008) are not Android-specific, only rarer on
   desktop.
@@ -68,7 +68,7 @@ really has to stay in a shared file raises that file's count in the same commit 
 `tools/android/build-apk.py` builds a signed APK (an export of Godot's debug template) in
 one step from a config file naming the tools. It runs, each as a script of its own:
 
-1. **templates**, only when missing: the patched Godot 4.7.1 Android templates
+1. **templates**, only when missing: the patched Godot 4.7.2 Android templates
    (`godot-patches/build-templates.py`). This step needs SCons, the Godot source with
    Swappy installed (`misc/scripts/install_swappy_android.py`) and `ANDROID_HOME` set to an
    SDK with NDK r29; `build-apk.py` does not set it. `build-apk.py` refuses templates built
@@ -80,7 +80,7 @@ one step from a config file naming the tools. It runs, each as a script of its o
 
 | Needs | Version |
 |---|---|
-| Godot .NET editor and Android templates | 4.7.1 stable mono (or the 4.7.1 source, SCons, Swappy and NDK r29 to patch the templates) |
+| Godot .NET editor and Android templates | 4.7.2 stable mono (or the 4.7.2 source, SCons, Swappy and NDK r29 to patch the templates) |
 | .NET SDK | 9.0 with the `android` workload (the desktop stays on .NET 8) |
 | Java, Android SDK, NDK | JDK 17; platform 36 and build-tools 36.1.0; NDK r28c (28.2.13676358) |
 | Native tools | CMake 3.25+, Ninja, Python 3.11+, rustup with `aarch64-linux-android` |
