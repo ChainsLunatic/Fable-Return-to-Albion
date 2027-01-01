@@ -390,7 +390,13 @@ public static class Fable2PageProviders
 				return blade;
 			}
 
-			return BookPages(BookPage, page.Row, pages);
+			Dictionary<string, bool> active = BookPages(BookPage, page.Row, pages);
+			foreach ((string path, bool shown) in Engine_UiAbilityPage.StatsBlocks(page.Row, page.Vitals.AbilityLevels))
+			{
+				active[path] = shown;
+			}
+
+			return active;
 		}
 
 		/// <summary>The page the spell blade is authored on — `sub_826C2480` pushes index 3.</summary>
