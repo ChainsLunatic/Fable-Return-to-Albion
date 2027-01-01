@@ -1577,7 +1577,7 @@ public partial class GameUi : Node, IGameTitleUi
 				// list level last put them.
 				pageBook.HostPositions =
 					Engine_UiDetailPages.Positions(state.ScreenId, pageSliders, pageRow);
-				pageBook.HostActive = Engine_UiDetailPages.Active(state.ScreenId, pageRow);
+				pageBook.HostActive = Engine_UiDetailPages.Active(state.ScreenId, pageRow, default);
 				pageBook.HostOpacity = Engine_UiDetailPages.Opacities(state.ScreenId, pageRow);
 				pageBook.HostRotations = Engine_UiDetailPages.Rotations(state.ScreenId, pageRow);
 				pageBook.HostTints = Engine_UiDetailPages.Tints(state.ScreenId, pageRow);
@@ -1629,7 +1629,7 @@ public partial class GameUi : Node, IGameTitleUi
 				_books.Book(state.ScreenId) is { } bladeBook)
 			{
 				bladeBook.HostActive = Engine_UiDetailPages.Active(
-					state.ScreenId, _screenMenu?.Script.Highlighted);
+					state.ScreenId, _screenMenu?.Script.Highlighted, default);
 				bladeBook.HostPositions = Engine_UiDetailPages.Positions(
 					state.ScreenId, default, _screenMenu?.Script.Highlighted);
 			}
@@ -1718,7 +1718,7 @@ public partial class GameUi : Node, IGameTitleUi
 				abilityBook.HostPositions =
 					Engine_UiDetailPages.Positions(state.ScreenId, sliders, _screenMenu?.Script.Highlighted, hero);
 				abilityBook.HostActive =
-					Engine_UiDetailPages.Active(state.ScreenId, _screenMenu?.Script.Highlighted);
+					Engine_UiDetailPages.Active(state.ScreenId, _screenMenu?.Script.Highlighted, hero);
 				// The opacity claims ride here too: this path marks the frame filled, so the owned
 				// screen driver that also sets them stands down, and without this line no item
 				// book ever received one (the clothing footer, the shop's front-page parchment).
@@ -6040,7 +6040,7 @@ public partial class GameUi : Node, IGameTitleUi
 			upId, row,
 			default, default, default, default,
 			book.Book?.Strings, optionsPageOpen: false);
-		book.HostActive = Engine_UiDetailPages.Active(upId, row);
+		book.HostActive = Engine_UiDetailPages.Active(upId, row, default);
 		book.HostOpacity = Engine_UiDetailPages.Opacities(upId, row);
 		book.HostTints = Engine_UiDetailPages.Tints(upId, row);
 		book.HostPositions = Engine_UiDetailPages.Positions(upId, default, row);

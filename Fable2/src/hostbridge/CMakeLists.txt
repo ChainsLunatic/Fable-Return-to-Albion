@@ -82,4 +82,6 @@ if(NOT CMAKE_CROSSCOMPILING AND TARGET refii_hooks)
         "gift book: a row fills both pages")
     refii_add_hook_test(texture_holder_test render_suppression_hooks.cpp
         "texture holders: every listed holder is answered")
+    refii_add_hook_test(page_fills_test page_fills_stated.cpp
+        "page fills: an element found below a parent is named")
 endif()

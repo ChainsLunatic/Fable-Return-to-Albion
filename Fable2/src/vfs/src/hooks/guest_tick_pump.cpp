@@ -6316,8 +6316,8 @@ void SamplePlayerInventories(PPCContext& ctx, uint8_t* base) {
   }
 }
 
-/// The hero's DERIVED state for what still reads it on Godot's side: the renown the renown page's region
-/// rows are ranked by (`lhHeroStats_GetRenown`, called: the field plus modifier 10, clamped — BRANCH-LOCAL,
+/// The hero's DERIVED state for what still reads it on Godot's side: the displayed renown
+/// (`lhHeroStats_GetRenown`, called: the field plus modifier 10, clamped — BRANCH-LOCAL,
 /// a negative stored renown with no active modifier stays negative), the worn title's record as the guest
 /// stated it for this hero's component 57 (refii_bridge_title_record; the co-op kit's title), the
 /// dog and the spell damage. The morality, purity, title text and attractiveness pages are stated by their

@@ -15481,6 +15481,7 @@
 # A page fill's element writes, stated by the names it gave (page_fills_stated.cpp): the name
 # lookup, shown, opacity, text colour, the shop's front page fill, upgrade furniture's card, real estate's two page fills.
 0x823F8C30 = { name = "rex_lhGuiElement_FindByName" }
+0x823F8A38 = { name = "rex_lhGuiElement_Resolve" }
 # The shop's front page for an online joiner: its three write-by-name wrappers, taken while the host runs the
 # fill for the joiner (coop_shop_for_joiner.cpp RelayFront); otherwise as shipped.
 0x828374B8 = { name = "rex_lhGuiElement_TextByName" }
