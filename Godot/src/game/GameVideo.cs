@@ -894,7 +894,7 @@ public partial class GameVideo : Node
 
 	private void SaveShot(string path)
 	{
-		Image image = GetViewport().GetTexture().GetImage();
+		using Image image = GameScreenImage.Capture(GetViewport());
 		System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
 		GD.Print($"[game-video] frame shot -> {path} ({image.SavePng(path)})");
 	}
