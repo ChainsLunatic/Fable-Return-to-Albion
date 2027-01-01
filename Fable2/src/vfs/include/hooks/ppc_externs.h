@@ -144,6 +144,7 @@ PPC_EXTERN_FUNC(__imp__rex_lhGuiShopScreen_Open);
 PPC_EXTERN_FUNC(__imp__rex_lhGuiPreviewObject_Set);
 PPC_EXTERN_FUNC(__imp__rex_lhGuiPreviewObject_Hide);
 PPC_EXTERN_FUNC(__imp__rex_lhGuiElement_FindByName);
+PPC_EXTERN_FUNC(__imp__rex_lhGuiElement_Resolve);
 PPC_EXTERN_FUNC(__imp__rex_lhGuiElement_TextByName);
 PPC_EXTERN_FUNC(__imp__rex_lhGuiElement_SlideByName);
 PPC_EXTERN_FUNC(__imp__rex_lhGuiElement_ShownByName);
