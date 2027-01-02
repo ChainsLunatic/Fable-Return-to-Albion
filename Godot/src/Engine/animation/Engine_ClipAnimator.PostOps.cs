@@ -988,7 +988,7 @@ public sealed partial class Engine_ClipAnimator
 		}
 
 		_handover.Apply(
-			topUid, topShare, _foldSeconds, _rotation, _rotationWeight, _position, _positionWeight,
+			topUid, statesPartnerSet ? 0u : runnerUid, topShare, _foldSeconds, _rotation, _rotationWeight, _position, _positionWeight,
 			_restRotation, _restPosition);
 
 		if (_overlays.Count > 1)
