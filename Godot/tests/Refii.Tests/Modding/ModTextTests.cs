@@ -206,7 +206,7 @@ public class ModTextTests
 			named += 2;
 		}
 
-		AssertThat(named).IsEqual(30);
+		AssertThat(named).IsEqual(32);
 	}
 
 	/// <summary>
