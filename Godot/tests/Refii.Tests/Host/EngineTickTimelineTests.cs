@@ -1,6 +1,8 @@
 namespace Refii.Tests;
 
 using System;
+using System.Linq;
+using System.Collections.Generic;
 using GdUnit4;
 using static GdUnit4.Assertions;
 using Godot;
@@ -255,5 +257,89 @@ public class EngineTickTimelineTests
         }
 
         AssertThat(furthest).IsEqualApprox(6f, 1e-4f);
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public void ABodyThatStopsIsNotDrawnPastItsStop(int frameOffset)
+    {
+        const int framesPerTick = 4;
+        const int stopTick = 20;
+        const float metresPerTick = 0.33f;
+        const double usecPerFrame = 1_000_000.0 / 60.0;
+        Engine_TickTimeline timeline = new Engine_TickTimeline();
+        timeline.Reset(0.0, Transform3D.Identity);
+        float stop = stopTick * metresPerTick;
+        float furthest = 0f;
+
+        for (int frame = 1; frame <= 40 * framesPerTick; ++frame)
+        {
+            int tick = (frame + frameOffset) / framesPerTick;
+            float stated = Math.Min(tick, stopTick) * metresPerTick;
+            timeline.Observe(tick, new Transform3D(Basis.Identity, new Vector3(stated, 0f, 0f)));
+            float drawn = timeline.Advance((ulong)(1_000_000.0 + (frame * usecPerFrame))).Origin.X;
+            AssertThat(drawn).IsLess(stop + 1e-3f);
+            AssertThat(drawn).IsGreater(furthest - 1e-3f);
+            furthest = Math.Max(furthest, drawn);
+        }
+
+        AssertThat(timeline.Settled).IsTrue();
+        AssertThat(furthest).IsEqualApprox(stop, 1e-3f);
+    }
+
+    private static float FurthestPastTheStop(Vector3[] lastSteps, int frameOffset)
+    {
+        const int framesPerTick = 4;
+        const int walkTicks = 20;
+        const double usecPerFrame = 1_000_000.0 / 60.0;
+        Vector3 walk = new Vector3(0.33f, 0f, 0f);
+        List<Vector3> stated = Enumerable.Range(0, walkTicks + 1).Select(tick => walk * tick).ToList();
+
+        foreach (Vector3 step in lastSteps)
+        {
+            stated.Add(stated[^1] + step);
+        }
+
+        Engine_TickTimeline timeline = new Engine_TickTimeline();
+        timeline.Reset(0.0, Transform3D.Identity);
+        float furthest = 0f;
+
+        for (int frame = 1; frame <= (stated.Count + 20) * framesPerTick; ++frame)
+        {
+            int tick = (frame + frameOffset) / framesPerTick;
+            timeline.Observe(tick, new Transform3D(Basis.Identity, stated[Math.Min(tick, stated.Count - 1)]));
+            furthest = Math.Max(furthest, timeline.Advance((ulong)(1_000_000.0 + (frame * usecPerFrame))).Origin.X);
+        }
+
+        AssertThat(timeline.Settled).IsTrue();
+        return furthest - stated.Max(at => at.X);
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public void AStoppedBodyThatSettlesByAHairIsNotDrawnPastItsStop(int frameOffset)
+    {
+        Vector3[] settling = [new Vector3(0f, -0.0005f, 0.0004f)];
+        AssertThat(FurthestPastTheStop(settling, frameOffset)).IsLess(0.005f);
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(3)]
+    public void ABodyThatSlowsDownAndDriftsAsideIsNotCarriedOnByItsOldSpeed(int frameOffset)
+    {
+        Vector3[] slowing =
+        [
+            new Vector3(0.11f, 0f, 0.02f),
+            new Vector3(0.03f, 0f, 0.04f),
+            new Vector3(0.01f, 0f, 0.02f),
+            new Vector3(0.002f, 0f, 0.005f),
+        ];
+        AssertThat(FurthestPastTheStop(slowing, frameOffset)).IsLess(0.03f);
     }
 }
