@@ -14,6 +14,7 @@ public sealed class Engine_CrossfadeHandover
 	private readonly Quaternion[] _rotationOffset;
 	private readonly Vector3[] _positionOffset;
 	private uint _openTop;
+	private uint _openPartner;
 	private float _remaining;
 
 	public Engine_CrossfadeHandover(int bones)
@@ -36,6 +37,7 @@ public sealed class Engine_CrossfadeHandover
 
 	public void Apply(
 		uint top,
+		uint partner,
 		float topShare,
 		float seconds,
 		Quaternion[] rotation,
@@ -45,13 +47,14 @@ public sealed class Engine_CrossfadeHandover
 		Quaternion[] restRotation,
 		Vector3[] restPosition)
 	{
-		bool interrupted = _openTop != 0u && top != _openTop;
+		bool interrupted = _openTop != 0u && (top != _openTop || partner != _openPartner);
 
 		if (interrupted)
 			_remaining = HandoverSeconds;
 
 		_remaining = Mathf.Max(_remaining - seconds, 0f);
 		_openTop = 1f > topShare ? top : 0u;
+		_openPartner = partner;
 
 		if (!interrupted && !Pending)
 			return;
