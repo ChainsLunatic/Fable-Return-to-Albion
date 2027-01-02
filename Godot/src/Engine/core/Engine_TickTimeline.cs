@@ -191,14 +191,15 @@ public sealed partial class Engine_TickTimeline
 		bool unchanged = sample.IsEqualApprox(Newest) && Mathf.IsEqualApprox(scalar, NewestScalar);
 		if (unchanged)
 		{
-			if (tick > _stamp)
+			bool laterTick = tick > _stamp;
+			if (laterTick)
 			{
 				ShiftRing(tick);
 			}
 
 			if (_arrivals is not null && _stillWhenUnchanged)
 			{
-				_arrivals.Observe(Newest.Origin, _newestRotation, NewestScalar, still: true);
+				_arrivals.Observe(Newest.Origin, _newestRotation, NewestScalar, still: true, laterTick);
 			}
 
 			return;
