@@ -60,6 +60,25 @@ if(NOT CMAKE_CROSSCOMPILING)
         COMMENT "Fable 2 entity walk: synthetic big-endian guest walk & P4 consumption")
 endif()
 
+# The component lookup against freed guest pages. Windows only: elsewhere the guarded reads need the
+# bridge's fault handlers installed.
+if(WIN32 AND NOT CMAKE_CROSSCOMPILING)
+    add_executable(refii_entity_component_test
+        ${CMAKE_CURRENT_LIST_DIR}/tests/entity_component_test.cpp)
+    target_include_directories(refii_entity_component_test PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}/src
+        ${CMAKE_CURRENT_LIST_DIR}/../vfs/include)
+    target_link_libraries(refii_entity_component_test PRIVATE refii_hostcore)
+    set_target_properties(refii_entity_component_test PROPERTIES
+        CXX_STANDARD 23
+        CXX_STANDARD_REQUIRED ON
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+    refii_stage_windows_runtime_dlls(refii_entity_component_test)
+    add_custom_command(TARGET refii_entity_component_test POST_BUILD
+        COMMAND refii_entity_component_test
+        COMMENT "Fable 2 component lookup: freed guest pages")
+endif()
+
 # One hook source compiled as the payload compiles it, run against a test that stands in for the guest calls it makes.
 function(refii_add_hook_test name hook_source comment)
     add_executable(refii_${name}
