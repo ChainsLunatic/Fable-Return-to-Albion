@@ -219,4 +219,41 @@ public class EngineTickTimelineTests
 
         AssertThat(furthest).IsEqualApprox(1f, 1e-4f);
     }
+
+    [TestCase(0.0)]
+    [TestCase(0.25)]
+    [TestCase(0.6)]
+    public void ACutsceneThatTakesOverAMovingBodyDoesNotPullItBack(double takeover)
+    {
+        const double ticksPerFrame = 0.25;
+        const double usecPerTick = 1_000_000.0 / 15.0;
+        Engine_TickTimeline timeline = new Engine_TickTimeline();
+        timeline.Reset(0.0, Transform3D.Identity);
+        double drawTick = -1.0;
+        float furthest = 0f;
+
+        for (int tick = 1; tick <= 20; ++tick)
+        {
+            timeline.Observe(tick, new Transform3D(Basis.Identity, new Vector3(tick * 0.25f, 0f, 0f)));
+
+            for (int frame = 0; frame < 4; ++frame)
+            {
+                double at = tick + (frame * ticksPerFrame);
+                drawTick = at - 2.0 + takeover;
+                furthest = timeline.Advance((ulong)(1_000_000.0 + (at * usecPerTick)), drawTick).Origin.X;
+            }
+        }
+
+        timeline.Observe(21.0, new Transform3D(Basis.Identity, new Vector3(6f, 0f, 0f)));
+
+        while (21.0 > drawTick)
+        {
+            drawTick += ticksPerFrame;
+            float drawn = timeline.AdvanceTickLocked(drawTick).Origin.X;
+            AssertThat(drawn).IsGreaterEqual(furthest);
+            furthest = drawn;
+        }
+
+        AssertThat(furthest).IsEqualApprox(6f, 1e-4f);
+    }
 }
